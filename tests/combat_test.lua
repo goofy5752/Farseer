@@ -1,99 +1,166 @@
 -- Rule learned in-game: once built, the engine-driven frames (and their
--- ancestors) must never be faded, hidden, shown or have an animation stopped.
--- This drives login, combat, test/unlock/scale/toggles and checks that no
--- such call ever reaches them. Run: bash t.sh
-local scripts, frames, containers = {}, {}, {}
-local WATCH = { SetAlpha = true, Hide = true, Show = true, SetShown = true }
-local function Stub(kind, parent, owner)
-  local o = { kind = kind, parent = parent, owner = owner, calls = {}, value = 0 }
-  return setmetatable(o, { __index = function(t, k)
-    if k == "SetScript" then return function(self, n, f) scripts[self] = scripts[self] or {}; scripts[self][n] = f end end
-    if k == "AddAuraSlot" then return function(self, key, filt, opts)
-      if key:find("^fsmw") then assert(opts.candidateFilters.includeSpellIDs[408505], "slot must track Maelstrom Weapon") end
-      self.slotKey, self.filter = key, filt
-      local f = Stub("SlotFrame")
-      f.SetApplicationBar = function(_, bar, o2)
-        assert(o2.minApplications < o2.maxApplications, "min == max never lights in game")
-        self.appBar = o2
-      end
-      opts.initializeFrame(f); return {} end end
-    if k == "SetUnit" then return function(self, u) self.unit = u end end
-    if k == "SetValue" then return function(self, v) self.value = v end end
-    if k == "CreateAnimationGroup" then return function(self) return Stub("AnimGroup", nil, self) end end
-    if k == "Stop" then return function(self) if self.owner then table.insert(self.owner.calls, "anim:Stop") end end end
-    if WATCH[k] then return function(self, ...) table.insert(self.calls, k .. "(" .. tostring((...)) .. ")") end end
-    if k == "CreateAnimation" or k == "CreateTexture" or k == "CreateFontString" or k == "GetStatusBarTexture" then
-      return function() return Stub(k) end end
-    if k == "GetPoint" then return function() return "CENTER", nil, "CENTER", 0, 150 end end
-    if k == "GetFrameLevel" then return function() return 1 end end
-    return function() end
-  end })
+-- ancestors) must never be faded, hidden, shown or have an animation stopped,
+-- and are only re-anchored out of combat. This logs in with every module on,
+-- checks what was built, then drives combat, events, every slash command and
+-- every options-panel control, and checks no such call ever reaches them.
+-- Run: bash t.sh
+package.path = "tests/?.lua;" .. package.path
+local H = require("stub")
+local T = H.checker()
+local check = T.check
+
+local env = H.load({ party = "party", oldDB = { scale = 1.4, point = { "CENTER", "CENTER", 0, 99 } } })
+local ns, slash = env.ns, env.slash
+
+---------------------------------------------------------------- migration
+check(FarseerDB and FarseerDB.point[4] == 99 and FarseerDB.scale == 1.4 and MaelstromAlertDB == nil,
+  "old MaelstromAlertDB settings were not moved to FarseerDB")
+check(FarseerDB.purge == true and FarseerDB.cleanseFilter == "types" and FarseerDB.cleanseSelfPoint[4] == 20,
+  "new defaults were not filled in for an existing user")
+
+---------------------------------------------------------------- what was built
+check(#env.containers == 12, "expected 12 engine containers (6 + 1 + 4 + 1), got " .. #env.containers)
+for i = 1, 6 do
+  local c = env.slot("fsmw" .. i)
+  check(c and rawget(c, "unit") == "player" and rawget(c, "filter") == "HELPFUL" and rawget(c, "appBar"),
+    "maelstrom layer " .. i .. " missing or wrong")
 end
-CreateFrame = function(kind, name, parent)
-  local f = Stub(kind, parent); frames[#frames + 1] = f
-  if kind == "AuraContainer" then containers[#containers + 1] = f end
-  return f
+local function TypesAre(c, want)
+  local cf = rawget(c, "candidateFilters")
+  local t = cf and cf.includeDispelTypes
+  if not t then return false end
+  local n = 0
+  for k in pairs(t) do n = n + 1; if not want[k] then return false end end
+  for k in pairs(want) do if not t[k] then return false end end
+  return true
 end
-UIParent = Stub("UIParent")
-local lockdown = false
-InCombatLockdown = function() return lockdown end
-UnitAffectingCombat = function() return lockdown end
-UnitClass = function() return "Shaman", "SHAMAN" end
-C_UnitAuras = { GetPlayerAuraBySpellID = function() if lockdown then error("secret") end return nil end }
-SlashCmdList = {}
-strsplit = function(sep, s) return s:match("^(%S*)%s*(.-)$") end
-strtrim = function(s) return s end
-CopyTable = function(t) local r = {} for k, v in pairs(t) do r[k] = type(v) == "table" and CopyTable(v) or v end return r end
-date = os.date
-print = function() end
-
-MaelstromAlertDB = { scale = 1.4, point = { "CENTER", "CENTER", 0, 99 } } -- settings saved under the old name
-assert(loadfile(arg[1] or "Farseer.lua"))("Farseer", {})
-local ev = frames[#frames]
-scripts[ev].OnEvent(ev, "PLAYER_LOGIN")
-
-local fails = 0
-local function check(cond, msg) if not cond then fails = fails + 1; io.write("FAIL ", msg, "\n") end end
-
-check(FarseerDB and FarseerDB.point[4] == 99 and MaelstromAlertDB == nil, "old MaelstromAlertDB settings were not moved to FarseerDB")
-check(#containers == 6, "expected 6 engine layers, got " .. #containers)
-for i, c in ipairs(containers) do check(rawget(c, "appBar"),"engine layer " .. i .. " has no valid application bar") end
--- engine frames: container -> host -> layer parent -> engineBox/engineEdge
-local engine = {}
-for _, c in ipairs(containers) do
-  local f = c
-  while f and f ~= UIParent do engine[f] = true; f = f.parent end
+local PD = { Poison = true, Disease = true }
+local me = env.slot("fscleanse0")
+check(me and rawget(me, "unit") == "player" and rawget(me, "filter") == "HARMFUL" and TypesAre(me, PD),
+  "self cleanse slot: unit player, HARMFUL, Poison+Disease")
+check(me and rawget(me, "icon") and rawget(me, "dispelTextures") == 1 and rawget(me, "dispelText"),
+  "self cleanse slot: engine icon, dispel border and dispel text")
+local text = me and rawget(me, "dispelText")
+check(text and text.customDispelTextMap and text.customDispelTextMap.Poison:find("CURE POISON")
+  and text.customDispelTextMap.Disease:find("CURE DISEASE"), "self cleanse label map")
+local border = me and rawget(me, "dispelOpts")
+check(border and border.style == 3 and border.customDispelColorMap and border.customDispelColorMap.Poison,
+  "self cleanse border: PreserveAsset style + our color map")
+for i = 1, 4 do
+  local c = env.slot("fscleanse" .. i)
+  check(c and rawget(c, "unit") == "party" .. i and rawget(c, "filter") == "HARMFUL" and TypesAre(c, PD)
+    and rawget(c, "icon") and rawget(c, "dispelTextures") == 1, "party" .. i .. " cleanse slot missing or wrong")
+  check(c and rawget(env.box(c), "allPoints") == env.partyFrames["party" .. i],
+    "party" .. i .. " cleanse not drawn on PartyFrame.MemberFrame" .. i)
 end
-for f in pairs(engine) do f.calls = {} end -- ignore anything done while building
+local purge = env.slot("fspurge")
+check(purge and rawget(purge, "unit") == "target" and rawget(purge, "filter") == "HELPFUL"
+  and TypesAre(purge, { Magic = true }) and rawget(purge, "icon"), "purge slot: target, HELPFUL, Magic only, icon")
+check(purge and rawget(purge, "enabled") == true, "purge slot not enabled for a hostile target at build")
 
-local slash = SlashCmdList.FARSEER
-local preview = {}
-for _, f in ipairs(frames) do if f.kind == "StatusBar" and not engine[f.parent] and f.parent and f.parent.kind ~= "SlotFrame" then preview[#preview + 1] = f end end
-check(#preview == 6, "expected 6 preview bars, got " .. #preview)
+---------------------------------------------------------------- never touched again
+local engine = env.engine()
+for f in pairs(engine) do f.calls = {}; f.anchorCalls = {} end -- ignore anything done while building
 
-slash("test"); check(preview[1].value == 5, "preview not full during /mwa test")
-slash("test"); check(preview[1].value == 0, "preview not empty after /mwa test")
-lockdown = true
-scripts[ev].OnEvent(ev, "PLAYER_REGEN_DISABLED")
-scripts[ev].OnEvent(ev, "UNIT_AURA", "player")
-lockdown = false
-scripts[ev].OnEvent(ev, "PLAYER_REGEN_ENABLED")
-for _, c in ipairs({ "unlock", "lock", "scale 1.4", "icon", "icon", "pulse", "pulse", "status", "reset" }) do slash(c) end
-check(preview[1].value == 0, "preview should be empty after lock")
+-- preview copies of every indicator
+local bars = {}
+for _, f in ipairs(env.frames) do
+  if f.kind == "StatusBar" and not engine[rawget(f, "parent")] and rawget(f, "parent") and f.parent.kind ~= "SlotFrame" then bars[#bars + 1] = f end
+end
+check(#bars == 6, "expected 6 maelstrom preview bars, got " .. #bars)
+slash("test")
+check(bars[1].value == 5, "maelstrom preview not full during /sham test")
+local function previewsShown()
+  local m = ns.modules
+  local n = (rawget(m[2].preview, "shown") and 1 or 0) + (rawget(m[4].preview, "shown") and 1 or 0)
+  for i = 1, 4 do
+    local p = m[3].previews[i]
+    if rawget(p, "shown") and rawget(p, "allPoints") == env.partyFrames["party" .. i] then n = n + 1 end
+  end
+  return n
+end
+check(previewsShown() == 6, "test: self, purge and 4 party previews (on the party frames) should show")
+slash("test")
+check(bars[1].value == 0, "maelstrom preview not empty after /sham test")
+check(previewsShown() == 0, "previews should hide after /sham test")
+slash("unlock"); check(previewsShown() == 6, "unlock should show the previews"); slash("lock")
+
+-- combat: PLAYER_REGEN_DISABLED fires while lockdown is still false
+env.fire("PLAYER_REGEN_DISABLED")
+env.lockdown = true
+env.fire("UNIT_AURA", "player")
+env.foe = false
+env.fire("PLAYER_TARGET_CHANGED")
+check(rawget(purge, "enabled") == false, "purge slot not switched off for a friendly target")
+env.foe = "error"
+env.fire("PLAYER_TARGET_CHANGED")
+check(rawget(purge, "enabled") == true, "purge slot must stay on when hostility is unreadable")
+env.foe = true
+env.fire("PLAYER_TARGET_CHANGED")
+env.fire("GROUP_ROSTER_UPDATE")
+for _, c in ipairs({ "test", "unlock", "", "", "status", "reset" }) do slash(c) end
+env.lockdown = false
+env.fire("PLAYER_REGEN_ENABLED")
+env.fire("GROUP_ROSTER_UPDATE")
+
+-- every slash command
+for _, c in ipairs({ "help", "unlock", "lock", "test", "test", "scale 1.4", "icon", "icon", "text", "text",
+  "edge", "edge", "pulse", "pulse", "filter", "filter raid", "filter types", "status", "options", "",
+  "", "move", "lock", "bogus", "reset" }) do slash(c) end
+check(bars[1].value == 0, "maelstrom preview should be empty after lock")
+
+-- options panel: open it, click everything
+local panel = _G.FarseerOptionsFrame
+if panel and panel.shown then slash("") end
+check(panel and not panel.shown, "/sham did not close the options panel")
+slash("")
+check(panel and panel.shown, "/sham did not open the options panel")
+check(UISpecialFrames[1] == "FarseerOptionsFrame", "options panel does not close with Escape")
+local checks, buttons, sliders = {}, {}, {}
+for _, f in ipairs(env.frames) do
+  if f.parent == panel then
+    if f.kind == "CheckButton" then checks[#checks + 1] = f
+    elseif f.kind == "Button" then buttons[#buttons + 1] = f
+    elseif f.kind == "Slider" then sliders[#sliders + 1] = f end
+  end
+end
+check(#checks == 10, "expected 10 option checkboxes, got " .. #checks)
+check(#buttons == 5, "expected close + 4 buttons, got " .. #buttons)
+check(#sliders == 1, "expected the scale slider")
+for _, cb in ipairs(checks) do
+  cb.checked = not cb.checked; env.click(cb)
+  check(ns.NeedsReload(), "options panel: a module/part change must ask for a reload")
+  cb.checked = not cb.checked; env.click(cb)
+end
+check(not ns.NeedsReload(), "options panel: toggling back should clear the reload notice")
+env.script(sliders[1], "OnValueChanged", 1.25)
+check(FarseerDB.scale == 1.25, "scale slider did not change the scale")
+env.lockdown = true
+env.script(sliders[1], "OnValueChanged", 0.5)
+check(FarseerDB.scale == 1.25, "scale slider must not change the scale in combat")
+for _, b in ipairs(buttons) do env.click(b) end -- in combat too
+env.lockdown = false
+for _, b in ipairs(buttons) do env.click(b); env.click(b) end
+check(env.reloads == 3, "Reload UI button did not reload (" .. env.reloads .. ")")
+check(env.settingsRegistered and env.settingsCategory.name == "Farseer", "no Farseer category in the game settings")
+env.click(ns.settingsButton)
+check(panel.shown, "settings button did not open the panel")
 
 for f in pairs(engine) do
   for _, call in ipairs(f.calls) do check(false, f.kind .. " engine frame touched: " .. call) end
+  for _, a in ipairs(f.anchorCalls) do
+    if a[2] then check(false, f.kind .. " engine frame re-anchored in combat: " .. a[1]) end
+  end
 end
--- /sham probe: cleanse / purge test squares on the right units
-local before = #containers
+
+---------------------------------------------------------------- /sham probe
+local before = #env.containers
 slash("probe")
-check(#containers - before == 10, "expected 10 probe squares, got " .. (#containers - before))
+check(#env.containers - before == 10, "expected 10 probe squares, got " .. (#env.containers - before))
 local units = {}
-for i = before + 1, #containers do units[#units + 1] = rawget(containers[i], "unit") or "?" end
+for i = before + 1, #env.containers do units[#units + 1] = rawget(env.containers[i], "unit") or "?" end
 check(table.concat(units, ",") == "player,player,player,player,player,party1,party1,target,target,target",
   "probe units: " .. table.concat(units, ","))
-UnitCanAttack = function() return true end
-scripts[ev].OnEvent(ev, "PLAYER_TARGET_CHANGED")
+env.fire("PLAYER_TARGET_CHANGED")
 
-io.write(fails == 0 and "PASS\n" or ("FAILED " .. fails .. "\n"))
-os.exit(fails == 0 and 0 or 1)
+T.done()

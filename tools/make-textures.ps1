@@ -61,4 +61,19 @@ for ($y = 0; $y -lt $H; $y++) {
     }
 }
 Save-Tga $edge (Join-Path $OutDir 'edge.tga'); $edge.Dispose()
+
+# Frame glow for the cleanse / purge borders: white, nine-sliced in game with
+# 16px margins. Placed 12px outside the framed region: a soft glow rising
+# toward the region's edge, a crisp 2px line just inside it, a short inner fade.
+$S = 64; $glow = New-Object System.Drawing.Bitmap $S, $S, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+for ($y = 0; $y -lt $S; $y++) {
+    for ($x = 0; $x -lt $S; $x++) {
+        $d = [Math]::Min([Math]::Min($x, $S - 1 - $x), [Math]::Min($y, $S - 1 - $y))
+        if ($d -lt 12) { $a = 0.75 * [Math]::Pow(($d + 1) / 12.0, 2) }
+        elseif ($d -lt 14) { $a = 1.0 }
+        else { $a = 0.6 * [Math]::Pow([Math]::Max(0.0, 1.0 - ($d - 13) / 5.0), 2) }
+        $glow.SetPixel($x, $y, [System.Drawing.Color]::FromArgb([int](255 * $a), 255, 255, 255))
+    }
+}
+Save-Tga $glow (Join-Path $OutDir 'frameglow.tga'); $glow.Dispose()
 Get-ChildItem $OutDir | Select-Object Name, Length
