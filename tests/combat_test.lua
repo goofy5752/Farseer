@@ -19,7 +19,7 @@ check(FarseerDB.purge == true and FarseerDB.cleanseFilter == "types" and Farseer
   "new defaults were not filled in for an existing user")
 
 ---------------------------------------------------------------- what was built
-check(#env.containers == 12, "expected 12 engine containers (6 + 1 + 4 + 1), got " .. #env.containers)
+check(#env.containers == 13, "expected 13 engine containers (6 + 2 + 4 + 1), got " .. #env.containers)
 for i = 1, 6 do
   local c = env.slot("fsmw" .. i)
   check(c and rawget(c, "unit") == "player" and rawget(c, "filter") == "HELPFUL" and rawget(c, "appBar"),
@@ -35,17 +35,16 @@ local function TypesAre(c, want)
   return true
 end
 local PD = { Poison = true, Disease = true }
-local me = env.slot("fscleanse0")
-check(me and rawget(me, "unit") == "player" and rawget(me, "filter") == "HARMFUL" and TypesAre(me, PD),
-  "self cleanse slot: unit player, HARMFUL, Poison+Disease")
-check(me and rawget(me, "icon") and rawget(me, "dispelTextures") == 1 and rawget(me, "dispelText"),
-  "self cleanse slot: engine icon, dispel border and dispel text")
-local text = me and rawget(me, "dispelText")
-check(text and text.customDispelTextMap and text.customDispelTextMap.Poison:find("CURE POISON")
-  and text.customDispelTextMap.Disease:find("CURE DISEASE"), "self cleanse label map")
-local border = me and rawget(me, "dispelOpts")
-check(border and border.style == 3 and border.customDispelColorMap and border.customDispelColorMap.Poison,
-  "self cleanse border: PreserveAsset style + our color map")
+-- one slot per type, so a poison and a disease at once show side by side
+local mp, md = env.slot("fscleanse0p"), env.slot("fscleanse0d")
+check(mp and rawget(mp, "unit") == "player" and rawget(mp, "filter") == "HARMFUL" and TypesAre(mp, { Poison = true }),
+  "self cleanse poison slot: unit player, HARMFUL, Poison only")
+check(md and rawget(md, "unit") == "player" and rawget(md, "filter") == "HARMFUL" and TypesAre(md, { Disease = true }),
+  "self cleanse disease slot: unit player, HARMFUL, Disease only")
+check(mp and rawget(mp, "icon") and md and rawget(md, "icon"), "self cleanse slots: engine icon")
+local bp, bd = mp and env.box(mp), md and env.box(md)
+local xp, xd = bp and rawget(bp, "points") and bp.points[1][4], bd and rawget(bd, "points") and bd.points[1][4]
+check(xp and xd and xp < 0 and xd > 0 and xp == -xd, "poison left and disease right of the centre, got " .. tostring(xp) .. " / " .. tostring(xd))
 for i = 1, 4 do
   local c = env.slot("fscleanse" .. i)
   check(c and rawget(c, "unit") == "party" .. i and rawget(c, "filter") == "HARMFUL" and TypesAre(c, PD)
@@ -72,18 +71,19 @@ slash("test")
 check(bars[1].value == 5, "maelstrom preview not full during /sham test")
 local function previewsShown()
   local m = ns.modules
-  local n = (rawget(m[2].preview, "shown") and 1 or 0) + (rawget(m[4].preview, "shown") and 1 or 0)
+  local n = (rawget(m[2].previews[1], "shown") and 1 or 0) + (rawget(m[2].previews[2], "shown") and 1 or 0)
+    + (rawget(m[4].preview, "shown") and 1 or 0)
   for i = 1, 4 do
     local p = m[3].previews[i]
     if rawget(p, "shown") and rawget(p, "allPoints") == env.partyFrames["party" .. i] then n = n + 1 end
   end
   return n
 end
-check(previewsShown() == 6, "test: self, purge and 4 party previews (on the party frames) should show")
+check(previewsShown() == 7, "test: self poison + disease, purge and 4 party previews (on the party frames) should show")
 slash("test")
 check(bars[1].value == 0, "maelstrom preview not empty after /sham test")
 check(previewsShown() == 0, "previews should hide after /sham test")
-slash("unlock"); check(previewsShown() == 6, "unlock should show the previews"); slash("lock")
+slash("unlock"); check(previewsShown() == 7, "unlock should show the previews"); slash("lock")
 
 -- combat: PLAYER_REGEN_DISABLED fires while lockdown is still false
 env.fire("PLAYER_REGEN_DISABLED")

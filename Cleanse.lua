@@ -9,10 +9,19 @@ local ADDON, ns = ...
 local CALM_LO, CALM_DUR = 0.5, 1.4 -- soft, slow pulse (the 5/5 alert: 0.55 / 0.35)
 
 ---------------------------------------------------------------- you
+-- One slot per dispel type, so a Poison and a Disease at the same time show
+-- side by side (one slot would only show one of them). Each slot has a fixed
+-- place: with both types watched, poison sits left and disease right of the
+-- centre; with one type, it sits in the centre. With the rpd / raid filters
+-- (no type split possible) there is a single slot whose color and label the
+-- engine sets from the debuff's dispel type.
 local SELF_ICON = 44
+local SELF_SPREAD = 62 -- half the distance between the two side-by-side slots
+local SELF_TYPES = { { kind = "Poison", key = "fscleanse0p" }, { kind = "Disease", key = "fscleanse0d" } }
 local S = ns.RegisterModule({ name = "cleanseSelf", key = "cleanseSelf" })
-local selfAnchor = ns.CreateAnchor("FarseerCleanseAnchor", "cleanseSelfPoint", 150, 84, "Cleanse (you)", "cleanseSelfScale")
+local selfAnchor = ns.CreateAnchor("FarseerCleanseAnchor", "cleanseSelfPoint", 260, 84, "Cleanse (you)", "cleanseSelfScale")
 S.anchor = selfAnchor
+S.boxes = {}
 
 -- icon at the top centre, label under it; used by the engine slot and the preview
 local function LayoutSelf(owner, frame)
@@ -26,69 +35,121 @@ local function LayoutSelf(owner, frame)
     return icon, glow, label
 end
 
-local function SelfTypes()
-    local t, any = {}, false
-    if ns.db.cleansePoison then t.Poison = true; any = true end
-    if ns.db.cleanseDisease then t.Disease = true; any = true end
-    return t, any
+-- Fixed look for a known type (the slot only ever shows that type).
+local function PaintKind(icon, glow, label, kind)
+    icon:SetTexture(kind == "Poison" and ns.ICON.poison or ns.ICON.disease)
+    local c = ns.COLOR[kind]
+    glow:SetVertexColor(c[1], c[2], c[3], 1)
+    label:SetText(ns.CLEANSE_TEXT[kind])
+end
+
+-- The watched types, in display order.
+local function WatchedKinds()
+    local list = {}
+    for _, t in ipairs(SELF_TYPES) do
+        if ns.db["cleanse" .. t.kind] then list[#list + 1] = t end
+    end
+    return list
+end
+
+-- x offset of slot n of count (left to right around the centre)
+local function SelfOffset(n, count)
+    return (n - (count + 1) / 2) * 2 * SELF_SPREAD
+end
+
+local function SelfBox(dx)
+    local box = CreateFrame("Frame", nil, UIParent)
+    box:SetFrameStrata("HIGH")
+    box:SetPoint("TOPLEFT", selfAnchor, "TOPLEFT", dx, 0)
+    box:SetPoint("BOTTOMRIGHT", selfAnchor, "BOTTOMRIGHT", dx, 0)
+    box:SetScale(selfAnchor:Scale())
+    S.boxes[#S.boxes + 1] = box
+    return box
 end
 
 local selfBuilt, selfStatus
 function S.Build()
     if selfBuilt or InCombatLockdown() then return end
     selfBuilt = true
-    local types, any = SelfTypes()
-    local filter, candidates = ns.CleanseFilter(types)
-    if not any and candidates then
+    local kinds = WatchedKinds()
+    local typed = ns.db.cleanseFilter ~= "rpd" and ns.db.cleanseFilter ~= "raid"
+    if #kinds == 0 and typed then
         selfStatus = "nothing to watch (poison and disease both off)"
         ns.Log("cleanse you: " .. selfStatus); return
     end
-    local box = CreateFrame("Frame", nil, UIParent)
-    box:SetFrameStrata("HIGH")
-    box:SetAllPoints(selfAnchor)
-    box:SetScale(selfAnchor:Scale())
-    S.box = box
-    local ok, err = pcall(ns.BuildAuraSlot, {
-        box = box, unit = "player", key = "fscleanse0", filter = filter, candidateFilters = candidates,
-        init = function(frame)
-            local icon, glow, label = LayoutSelf(frame, frame)
-            ns.EngineIcon(frame, icon, ns.ICON.poison, "cleanse you")
-            ns.EngineDispelColor(frame, glow, ns.COLOR.Poison, "cleanse you")
-            ns.EngineDispelText(frame, label, ns.CLEANSE_TEXT.None, "cleanse you")
-        end,
-    })
-    -- started once, never stopped (see the rules in Core.lua)
-    ns.MakePulse(box, CALM_LO, CALM_DUR):Play()
-    selfStatus = ok and ("|cff55ff55ready|r (" .. filter .. ")") or "|cffff5555failed|r"
-    ns.Log("cleanse you: " .. (ok and ("built, filter " .. filter) or ("failed: " .. tostring(err))))
+    local built, filter = 0, nil
+    if typed then
+        for n, t in ipairs(kinds) do
+            local box = SelfBox(SelfOffset(n, #kinds))
+            local f, candidates = ns.CleanseFilter({ [t.kind] = true })
+            filter = f
+            local ok, err = pcall(ns.BuildAuraSlot, {
+                box = box, unit = "player", key = t.key, filter = f, candidateFilters = candidates,
+                init = function(frame)
+                    local icon, glow, label = LayoutSelf(frame, frame)
+                    PaintKind(icon, glow, label, t.kind)
+                    ns.EngineIcon(frame, icon, t.kind == "Poison" and ns.ICON.poison or ns.ICON.disease, "cleanse you " .. t.kind)
+                end,
+            })
+            if ok then built = built + 1 else ns.Log("cleanse you " .. t.kind .. " failed: " .. tostring(err)) end
+            -- started once, never stopped (see the rules in Core.lua)
+            ns.MakePulse(box, CALM_LO, CALM_DUR):Play()
+        end
+    else
+        local box = SelfBox(0)
+        filter = ns.CleanseFilter({})
+        local ok, err = pcall(ns.BuildAuraSlot, {
+            box = box, unit = "player", key = "fscleanse0", filter = filter,
+            init = function(frame)
+                local icon, glow, label = LayoutSelf(frame, frame)
+                ns.EngineIcon(frame, icon, ns.ICON.poison, "cleanse you")
+                ns.EngineDispelColor(frame, glow, ns.COLOR.Poison, "cleanse you")
+                ns.EngineDispelText(frame, label, ns.CLEANSE_TEXT.None, "cleanse you")
+            end,
+        })
+        if ok then built = 1 else ns.Log("cleanse you failed: " .. tostring(err)) end
+        ns.MakePulse(box, CALM_LO, CALM_DUR):Play()
+    end
+    local want = typed and #kinds or 1
+    selfStatus = built == want and ("|cff55ff55ready|r (" .. filter .. ")") or "|cffff5555failed|r"
+    ns.Log(("cleanse you: %d of %d built, filter %s"):format(built, want, filter))
 end
 
--- preview copy (/sham test, /sham unlock)
-local selfPreview = CreateFrame("Frame", nil, selfAnchor)
-selfPreview:SetAllPoints(selfAnchor)
-selfPreview:Hide()
-do
-    local icon, glow, label = LayoutSelf(selfPreview, selfPreview)
-    S.previewIcon, S.previewGlow, S.previewLabel = icon, glow, label
+-- preview copies (/sham test, /sham unlock): both types side by side when
+-- both are watched, exactly where the engine slots sit
+local selfPreviews = {}
+for n = 1, 2 do
+    local p = CreateFrame("Frame", nil, selfAnchor)
+    p:Hide()
+    p.icon, p.glow, p.label = LayoutSelf(p, p)
+    p.pulse = ns.MakePulse(p, CALM_LO, CALM_DUR)
+    selfPreviews[n] = p
 end
-local selfPreviewPulse = ns.MakePulse(selfPreview, CALM_LO, CALM_DUR)
-S.preview = selfPreview
+S.previews = selfPreviews
 
 function S.Refresh()
     local db = ns.db
     local on = db.cleanseSelf and true or false
+    local s = selfAnchor:Scale()
     selfAnchor:ApplyLayout(on)
-    ns.SetScaleOOC(S.box, selfAnchor:Scale())
-    ns.SetScaleOOC(selfPreview, selfAnchor:Scale())
+    for _, box in ipairs(S.boxes) do ns.SetScaleOOC(box, s) end
     local show = on and (ns.testing or ns.unlocked) and true or false
-    -- sample: a poison if poison is watched, else a disease
-    local kind = db.cleansePoison and "Poison" or "Disease"
-    S.previewIcon:SetTexture(kind == "Poison" and ns.ICON.poison or ns.ICON.disease)
-    local c = ns.COLOR[kind]
-    S.previewGlow:SetVertexColor(c[1], c[2], c[3], 1)
-    S.previewLabel:SetText(ns.CLEANSE_TEXT[kind])
-    selfPreview:SetShown(show)
-    if show then selfPreviewPulse:Play() else selfPreviewPulse:Stop() end
+    local kinds = WatchedKinds()
+    if #kinds == 0 then kinds = { SELF_TYPES[1] } end -- unlock: still show where it goes
+    for n, p in ipairs(selfPreviews) do
+        local t = kinds[n]
+        local visible = show and t ~= nil
+        if t then
+            local dx = SelfOffset(n, #kinds)
+            ns.SetScaleOOC(p, s)
+            p:ClearAllPoints()
+            p:SetPoint("TOPLEFT", selfAnchor, "TOPLEFT", dx, 0)
+            p:SetPoint("BOTTOMRIGHT", selfAnchor, "BOTTOMRIGHT", dx, 0)
+            PaintKind(p.icon, p.glow, p.label, t.kind)
+        end
+        p:SetShown(visible)
+        if visible then p.pulse:Play() else p.pulse:Stop() end
+    end
 end
 
 function S.Status()

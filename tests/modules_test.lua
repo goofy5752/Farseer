@@ -25,7 +25,7 @@ local env = H.load({ db = only("none"), party = "party" })
 check(#env.containers == 0, "all modules off should build nothing, got " .. keys(env))
 check(#env.ns.modules >= 4, "modules not registered")
 env.slash("test")
-check(rawget(env.ns.modules[2].preview, "shown") == false and rawget(env.ns.modules[4].preview, "shown") == false
+check(rawget(env.ns.modules[2].previews[1], "shown") == false and rawget(env.ns.modules[4].preview, "shown") == false
   and rawget(env.ns.modules[3].previews[1], "shown") == false, "a switched-off module should not preview")
 local litBars = 0
 for _, f in ipairs(env.frames) do
@@ -35,28 +35,31 @@ check(litBars == 0, "maelstrom off: its preview must not show (" .. litBars .. "
 env = H.load({ db = only("maelstrom"), party = "party" })
 check(keys(env) == "fsmw1,fsmw2,fsmw3,fsmw4,fsmw5,fsmw6", "maelstrom only: " .. keys(env))
 env = H.load({ db = only("cleanseSelf"), party = "party" })
-check(keys(env) == "fscleanse0", "self cleanse only: " .. keys(env))
+check(keys(env) == "fscleanse0d,fscleanse0p", "self cleanse only: " .. keys(env))
 env = H.load({ db = only("cleanseParty"), party = "party" })
 check(keys(env) == "fscleanse1,fscleanse2,fscleanse3,fscleanse4", "party cleanse only: " .. keys(env))
 env = H.load({ db = only("purge"), party = "party" })
 check(keys(env) == "fspurge", "purge only: " .. keys(env))
 env = H.load({ db = { icon = false, text = false }, party = "party" })
-check(#env.containers == 1 + 6, "alert with icon and text off should keep only the edge layer, got " .. keys(env))
+check(#env.containers == 1 + 7, "alert with icon and text off should keep only the edge layer, got " .. keys(env))
 
 -- poison / disease sub-toggles define the self cleanse types
 env = H.load({ db = { cleanseDisease = false } })
-local cf = env.slot("fscleanse0") and rawget(env.slot("fscleanse0"), "candidateFilters")
-check(cf and cf.includeDispelTypes.Poison and not cf.includeDispelTypes.Disease, "poison only: wrong types")
+local cf = env.slot("fscleanse0p") and rawget(env.slot("fscleanse0p"), "candidateFilters")
+check(cf and cf.includeDispelTypes.Poison and not cf.includeDispelTypes.Disease and env.slot("fscleanse0d") == nil,
+  "poison only: one Poison slot expected")
+local bx = env.slot("fscleanse0p") and env.box(env.slot("fscleanse0p"))
+check(bx and bx.points and bx.points[1][4] == 0, "a single watched type sits in the centre")
 check(env.slot("fscleanse1") and rawget(env.slot("fscleanse1"), "candidateFilters").includeDispelTypes.Disease,
   "party cleanse must keep both types")
 env = H.load({ db = { cleansePoison = false, cleanseDisease = false } })
-check(env.slot("fscleanse0") == nil, "self cleanse with nothing to watch should not be built")
+check(env.slot("fscleanse0p") == nil and env.slot("fscleanse0d") == nil, "self cleanse with nothing to watch should not be built")
 
 ---------------------------------------------------------------- filter switch
 env = H.load({ party = "party" })
 env.slash("filter rpd")
 check(FarseerDB.cleanseFilter == "rpd", "/sham filter rpd not saved")
-check(rawget(env.slot("fscleanse0"), "filter") == "HARMFUL", "filter must not change before a reload")
+check(rawget(env.slot("fscleanse0p"), "filter") == "HARMFUL", "filter must not change before a reload")
 check(env.ns.NeedsReload(), "filter change should ask for a reload")
 env.slash("filter nonsense")
 check(FarseerDB.cleanseFilter == "rpd", "invalid filter must be ignored")
@@ -66,6 +69,8 @@ for i = 0, 4 do
   check(c and rawget(c, "filter") == "HARMFUL|RAID_PLAYER_DISPELLABLE" and rawget(c, "candidateFilters") == nil,
     "after /sham filter rpd + reload, fscleanse" .. i .. " filter is " .. tostring(c and rawget(c, "filter")))
 end
+check(env.slot("fscleanse0p") == nil and env.slot("fscleanse0d") == nil,
+  "rpd: one self slot (engine sets color and label), not one per type")
 check(rawget(env.slot("fspurge"), "filter") == "HELPFUL", "the filter switch must not touch purge")
 env.slash("filter raid")
 env = H.load({ db = FarseerDB, party = "party" })
@@ -115,11 +120,17 @@ check(rawget(env.box(c3), "allPoints") == f, "party slot not moved to the new fr
 
 ---------------------------------------------------------------- client refuses engine calls
 env = H.load({ party = "party", reject = { SetIcon = true, AddDispelTypeTexture = true, SetDispelTypeText = true } })
-check(#env.containers == 12, "rejected engine calls must not stop the build, got " .. #env.containers)
+check(#env.containers == 13, "rejected engine calls must not stop the build, got " .. #env.containers)
 log = table.concat(FarseerDB.log, "\n")
-check(log:find("cleanse you icon: .*fixed icon"), "icon fallback not logged")
-check(log:find("cleanse you dispel border: .*fixed color"), "border fallback not logged")
+check(log:find("cleanse you Poison icon: .*fixed icon"), "icon fallback not logged")
+check(log:find("cleanse party1 dispel border: .*fixed color"), "border fallback not logged")
+-- the single engine-labelled self slot exists only with the rpd / raid filters
+local rejectLog = log
+H.load({ party = "party", db = { cleanseFilter = "rpd" }, reject = { AddDispelTypeTexture = true, SetDispelTypeText = true } })
+log = table.concat(FarseerDB.log, "\n")
+check(log:find("cleanse you dispel border: .*fixed color"), "self border fallback not logged")
 check(log:find("cleanse you dispel text: .*fixed label"), "label fallback not logged")
+log = rejectLog
 check(log:find("purge icon: .*fixed icon"), "purge icon fallback not logged")
 
 -- no AuraContainer at all
@@ -133,9 +144,9 @@ env = H.load({ party = "party", combat = true })
 check(#env.containers == 0, "nothing may be built in combat")
 env.lockdown = false
 env.fire("PLAYER_REGEN_ENABLED")
-check(#env.containers == 12, "not built after combat, got " .. #env.containers)
+check(#env.containers == 13, "not built after combat, got " .. #env.containers)
 env.fire("PLAYER_REGEN_ENABLED")
-check(#env.containers == 12, "built twice")
+check(#env.containers == 13, "built twice")
 
 -- other classes: nothing at all
 env = H.load({ party = "party", class = "MAGE" })

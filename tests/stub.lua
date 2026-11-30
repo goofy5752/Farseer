@@ -76,8 +76,13 @@ function H.load(opts)
         if k == "Show" then self.shown = true elseif k == "Hide" then self.shown = false
         elseif k == "SetShown" then self.shown = (...) and true or false end
         table.insert(self.calls, k .. "(" .. tostring((...)) .. ")") end end
-      if ANCHOR[k] then return function(self, a, b)
+      if ANCHOR[k] then return function(self, a, b, c, d, e)
         if k == "SetAllPoints" then self.allPoints = a end
+        if k == "ClearAllPoints" then self.points = nil end
+        if k == "SetPoint" then
+          self.points = rawget(self, "points") or {}
+          table.insert(self.points, { a, b, c, d, e })
+        end
         table.insert(self.anchorCalls, { k, env.lockdown }) end end
       if k == "CreateAnimation" or k == "CreateTexture" or k == "CreateFontString" or k == "GetStatusBarTexture" then
         return function(self) local r = Stub(k, self); env.regions[#env.regions + 1] = r; return r end end
