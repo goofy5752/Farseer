@@ -1,8 +1,0 @@
-## Interface: 16001, 11508
-## Title: MaelstromAlert
-## Notes: Big center-screen "LIGHTNING BOLT!" alert at 5 Maelstrom Weapon stacks. Works in combat (driven by the game's own aura engine). /mwa
-## Version: 1.0.0
-## SavedVariables: MaelstromAlertDB
-## OptionalDeps: MaelstromBar
-
-MaelstromAlert.lua

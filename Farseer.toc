@@ -1,0 +1,9 @@
+## Interface: 16001, 11508
+## Title: Farseer
+## Notes: Shaman helper: big "LIGHTNING BOLT!" alert at 5 Maelstrom Weapon stacks; works in combat (driven by the game's own aura engine). /sham
+## Author: goofy5752
+## Version: 1.1.0
+## SavedVariables: FarseerDB, MaelstromAlertDB
+## OptionalDeps: MaelstromBar
+
+Farseer.lua

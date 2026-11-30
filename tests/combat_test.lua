@@ -45,13 +45,15 @@ CopyTable = function(t) local r = {} for k, v in pairs(t) do r[k] = type(v) == "
 date = os.date
 print = function() end
 
-assert(loadfile(arg[1] or "MaelstromAlert.lua"))("MaelstromAlert", {})
+MaelstromAlertDB = { scale = 1.4, point = { "CENTER", "CENTER", 0, 99 } } -- settings saved under the old name
+assert(loadfile(arg[1] or "Farseer.lua"))("Farseer", {})
 local ev = frames[#frames]
 scripts[ev].OnEvent(ev, "PLAYER_LOGIN")
 
 local fails = 0
 local function check(cond, msg) if not cond then fails = fails + 1; io.write("FAIL ", msg, "\n") end end
 
+check(FarseerDB and FarseerDB.point[4] == 99 and MaelstromAlertDB == nil, "old MaelstromAlertDB settings were not moved to FarseerDB")
 check(#containers == 6, "expected 6 engine layers, got " .. #containers)
 for i, c in ipairs(containers) do check(rawget(c, "appBar"),"engine layer " .. i .. " has no valid application bar") end
 -- engine frames: container -> host -> layer parent -> engineBox/engineEdge
@@ -62,7 +64,7 @@ for _, c in ipairs(containers) do
 end
 for f in pairs(engine) do f.calls = {} end -- ignore anything done while building
 
-local slash = SlashCmdList.MAELSTROMALERT
+local slash = SlashCmdList.FARSEER
 local preview = {}
 for _, f in ipairs(frames) do if f.kind == "StatusBar" and not engine[f.parent] and f.parent and f.parent.kind ~= "SlotFrame" then preview[#preview + 1] = f end end
 check(#preview == 6, "expected 6 preview bars, got " .. #preview)

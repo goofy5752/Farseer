@@ -1,5 +1,6 @@
--- MaelstromAlert: a big center-screen "LIGHTNING BOLT!" alert at 5 Maelstrom
--- Weapon stacks, plus a pulsing glow on the screen edges.
+-- Farseer: shaman helper for the WoW Forever client. Module 1: a big
+-- center-screen "LIGHTNING BOLT!" alert at 5 Maelstrom Weapon stacks, plus a
+-- pulsing glow on the screen edges.
 --
 -- How it works: on the Forever client, addons cannot read player auras in
 -- combat ("secret values"), so Lua can never ask "are we at 5 stacks?". What
@@ -8,18 +9,18 @@
 -- the alert is such a StatusBar with min 4 / max 5: empty up to 4 stacks,
 -- full (= visible) at 5. The engine draws it in and out of combat.
 --
--- Rules learned in-game (see /mwa probe), keep them:
+-- Rules learned in-game (found with numbered probe squares), keep them:
 --   * minApplications == maxApplications (5..5) never lights; use 4..5.
 --   * one AuraContainer per layer, in its own plain frame, never touched
 --     again after it is built (no SetAlpha / Show / Hide / animation Stop on
 --     it or its ancestors). An alert built inside the movable frame and
 --     faded in/out with SetAlpha never rendered, while identical squares
 --     built this way did.
--- Our own (non-engine) copy of the layers only serves /mwa test and
--- /mwa unlock. Technique borrowed from MaelstromBar (MIT, Drbmk/MaelstromBar).
+-- Our own (non-engine) copy of the layers only serves /sham test and
+-- /sham unlock. Technique borrowed from MaelstromBar (MIT, Drbmk/MaelstromBar).
 
 local ADDON = ...
-local PREFIX = "|cff33ccffMaelstromAlert|r: "
+local PREFIX = "|cff33ccffFarseer|r: "
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 local MAX_STACKS = 5
 
@@ -66,7 +67,7 @@ local function LightningBoltIcon()
 end
 
 -- Out of combat only (in combat the client refuses): the stack count, a
--- secret value, or 0. Used by /mwa status and the no-engine fallback.
+-- secret value, or 0. Used by /sham status and the no-engine fallback.
 local function ReadStacks()
     if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
         for _, id in ipairs(READ_IDS) do
@@ -136,8 +137,8 @@ end
 
 ---------------------------------------------------------------- preview copy
 -- root is the movable box (drag target, preview layers). Preview layers are
--- plain StatusBars we fill ourselves: full during /mwa test and /mwa unlock.
-local root = CreateFrame("Frame", "MaelstromAlertFrame", UIParent)
+-- plain StatusBars we fill ourselves: full during /sham test and /sham unlock.
+local root = CreateFrame("Frame", "FarseerAlertFrame", UIParent)
 root:SetSize(ROOT_W, ROOT_H)
 root:SetFrameStrata("HIGH")
 root:SetClampedToScreen(true)
@@ -168,7 +169,7 @@ unlockBox:SetColorTexture(0.1, 0.6, 1, 0.25)
 unlockBox:Hide()
 local unlockLabel = root:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 unlockLabel:SetPoint("BOTTOM", root, "TOP", 0, 4)
-unlockLabel:SetText("MaelstromAlert - drag me, then /mwa lock")
+unlockLabel:SetText("Farseer - drag me, then /sham lock")
 unlockLabel:Hide()
 
 ---------------------------------------------------------------- engine-driven alert
@@ -222,7 +223,7 @@ local function BuildEngine()
     for i, L in ipairs(LAYERS) do
         if db[L.group] then
             attempted = attempted + 1
-            local ok, err = pcall(BuildEngineLayer, L, "mwalayer" .. i, L.fill and engineEdge or engineBox)
+            local ok, err = pcall(BuildEngineLayer, L, "fsmw" .. i, L.fill and engineEdge or engineBox)
             if ok then
                 engineLayers = engineLayers + 1
             else
@@ -238,12 +239,12 @@ local function BuildEngine()
     end
     Log(("engine: %d layers built%s"):format(engineLayers, engineUnavailable and " (unavailable)" or ""))
     if engineUnavailable then
-        Print("|cffff5555this client cannot draw the alert in combat|r - only /mwa test works")
+        Print("|cffff5555this client cannot draw the alert in combat|r - only /sham test works")
     end
 end
 
 ---------------------------------------------------------------- diagnostic probes
--- /mwa probe: 8 numbered squares that should light green at 5 stacks. #1 is
+-- /sham probe: 8 numbered squares that should light green at 5 stacks. #1 is
 -- a copy of MaelstromBar's square; each other one changes ONE thing. Built
 -- only on demand (each container costs a little at combat transitions).
 local PROBES = {
@@ -364,24 +365,26 @@ local function TogglePart(key, label)
     ApplyLayout()
 end
 
-SLASH_MAELSTROMALERT1 = "/mwa"
-SlashCmdList.MAELSTROMALERT = function(msg)
+SLASH_FARSEER1 = "/sham"
+SLASH_FARSEER2 = "/farseer"
+SLASH_FARSEER3 = "/mwa"
+SlashCmdList.FARSEER = function(msg)
     local cmd, arg = strsplit(" ", strtrim(msg or ""):lower(), 2)
     if not db then Print("only active on Shamans"); return end
     if cmd == "unlock" or cmd == "move" then
         if InCombatLockdown() then Print("not in combat"); return end
         unlocked = true; ApplyLayout()
-        Print("unlocked: drag the alert, then |cffffff00/mwa lock|r")
+        Print("unlocked: drag the alert, then |cffffff00/sham lock|r")
     elseif cmd == "lock" then
         unlocked = false; ApplyLayout(); Print("locked")
     elseif cmd == "test" then
         if InCombatLockdown() then Print("not in combat"); return end
         testing = not testing; Update()
-        Print(testing and "preview on (|cffffff00/mwa test|r again to hide)" or "preview off")
+        Print(testing and "preview on (|cffffff00/sham test|r again to hide)" or "preview off")
     elseif cmd == "scale" then
         if InCombatLockdown() then Print("not in combat"); return end
         local n = tonumber(arg)
-        if not n or n < 0.4 or n > 3 then Print("usage: /mwa scale 0.4-3"); return end
+        if not n or n < 0.4 or n > 3 then Print("usage: /sham scale 0.4-3"); return end
         db.scale = n; ApplyLayout(); Print("scale " .. n)
     elseif cmd == "icon" then TogglePart("icon", "icon")
     elseif cmd == "text" then TogglePart("text", "text")
@@ -396,7 +399,7 @@ SlashCmdList.MAELSTROMALERT = function(msg)
         end
     elseif cmd == "reset" then
         if InCombatLockdown() then Print("not in combat"); return end
-        MaelstromAlertDB = CopyTable(DEFAULTS); db = MaelstromAlertDB
+        FarseerDB = CopyTable(DEFAULTS); db = FarseerDB
         unlocked, testing = false, false
         ApplyLayout(); Print("settings reset - |cffffff00/reload|r to rebuild the in-combat alert")
     elseif cmd == "status" then
@@ -407,11 +410,11 @@ SlashCmdList.MAELSTROMALERT = function(msg)
         Print("stacks now: " .. (not ok and "unreadable (normal in combat)" or IsSecret(s) and "<secret>" or tostring(s)))
     else
         Print("commands:")
-        print("  /mwa test - show/hide a preview")
-        print("  /mwa unlock | lock - move the alert")
-        print("  /mwa scale 0.4-3 - size")
-        print("  /mwa icon | text | edge | pulse - toggle parts (then /reload)")
-        print("  /mwa status - state   /mwa probe - engine test squares   /mwa reset")
+        print("  /sham test - show/hide a preview")
+        print("  /sham unlock | lock - move the alert")
+        print("  /sham scale 0.4-3 - size")
+        print("  /sham icon | text | edge | pulse - toggle parts (then /reload)")
+        print("  /sham status - state   /sham probe - engine test squares   /sham reset")
     end
 end
 
@@ -421,8 +424,13 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_LOGIN" then
         if not isShaman then return end -- nothing to do on other classes
-        MaelstromAlertDB = MaelstromAlertDB or {}
-        db = MaelstromAlertDB
+        -- one-time move of the settings of the addon's old name
+        if FarseerDB == nil and type(MaelstromAlertDB) == "table" then
+            FarseerDB = MaelstromAlertDB
+        end
+        MaelstromAlertDB = nil
+        FarseerDB = FarseerDB or {}
+        db = FarseerDB
         for k, v in pairs(DEFAULTS) do
             if db[k] == nil then db[k] = type(v) == "table" and CopyTable(v) or v end
         end
@@ -434,7 +442,7 @@ ev:SetScript("OnEvent", function(self, event)
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterUnitEvent("UNIT_AURA", "player")
-        Print("loaded - |cffffff00/mwa test|r to preview, |cffffff00/mwa|r for options")
+        Print("loaded - |cffffff00/sham test|r to preview, |cffffff00/sham|r for options")
     elseif event == "PLAYER_REGEN_ENABLED" then
         BuildEngine() -- in case we logged in mid-fight
         Update()
