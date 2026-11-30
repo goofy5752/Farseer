@@ -11,7 +11,7 @@ local CALM_LO, CALM_DUR = 0.5, 1.4 -- soft, slow pulse (the 5/5 alert: 0.55 / 0.
 ---------------------------------------------------------------- you
 local SELF_ICON = 44
 local S = ns.RegisterModule({ name = "cleanseSelf", key = "cleanseSelf" })
-local selfAnchor = ns.CreateAnchor("FarseerCleanseAnchor", "cleanseSelfPoint", 150, 84, "Cleanse (you)")
+local selfAnchor = ns.CreateAnchor("FarseerCleanseAnchor", "cleanseSelfPoint", 150, 84, "Cleanse (you)", "cleanseSelfScale")
 S.anchor = selfAnchor
 
 -- icon at the top centre, label under it; used by the engine slot and the preview
@@ -46,6 +46,8 @@ function S.Build()
     local box = CreateFrame("Frame", nil, UIParent)
     box:SetFrameStrata("HIGH")
     box:SetAllPoints(selfAnchor)
+    box:SetScale(selfAnchor:Scale())
+    S.box = box
     local ok, err = pcall(ns.BuildAuraSlot, {
         box = box, unit = "player", key = "fscleanse0", filter = filter, candidateFilters = candidates,
         init = function(frame)
@@ -76,6 +78,8 @@ function S.Refresh()
     local db = ns.db
     local on = db.cleanseSelf and true or false
     selfAnchor:ApplyLayout(on)
+    ns.SetScaleOOC(S.box, selfAnchor:Scale())
+    ns.SetScaleOOC(selfPreview, selfAnchor:Scale())
     local show = on and (ns.testing or ns.unlocked) and true or false
     -- sample: a poison if poison is watched, else a disease
     local kind = db.cleansePoison and "Poison" or "Disease"
@@ -220,6 +224,18 @@ local function Reanchor()
 end
 P.Reanchor = Reanchor
 
+-- Size (out of combat): the slot boxes and previews are scaled, so the glow
+-- edge and the debuff icon grow; the icon spot keeps the icon beside the frame.
+local function ApplyPartyScale()
+    if InCombatLockdown() then return end
+    local s = tonumber(ns.db.cleansePartyScale) or 1
+    for i = 1, 4 do
+        ns.SetScaleOOC(partyBoxes[i], s)
+        ns.SetScaleOOC(partyPreviews[i], s)
+        iconSpots[i]:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+    end
+end
+
 local function BuildPartySlot(i)
     local box = CreateFrame("Frame", nil, UIParent)
     box:SetFrameStrata("MEDIUM")
@@ -248,6 +264,7 @@ function P.Build()
         local ok, err = pcall(BuildPartySlot, i)
         if ok then partyCount = partyCount + 1 else ns.Log("cleanse party" .. i .. " failed: " .. tostring(err)) end
     end
+    ApplyPartyScale()
     Reanchor()
     -- one pulse per slot box, started once and never stopped
     for i = 1, 4 do
@@ -278,6 +295,7 @@ end
 
 function P.Refresh()
     local on = ns.db.cleanseParty and true or false
+    ApplyPartyScale()
     Reanchor()
     local show = on and (ns.testing or ns.unlocked) and true or false
     for i = 1, 4 do

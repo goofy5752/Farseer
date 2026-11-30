@@ -61,6 +61,8 @@ function H.load(opts)
         self.enabled = on end end
       if k == "SetUnit" then return function(self, u) self.unit = u end end
       if k == "SetValue" then return function(self, v) self.value = v end end
+      if k == "SetScale" then return function(self, v) self.scale = v; if env.lockdown then self.scaledInCombat = true end end end
+      if k == "SetSize" then return function(self, w, h) self.w, self.h = w, h end end
       if k == "SetText" then return function(self, v) self.text = v end end
       if k == "SetChecked" then return function(self, v) self.checked = v end end
       if k == "GetChecked" then return function(self) return self.checked end end

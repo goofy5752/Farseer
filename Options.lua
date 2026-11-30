@@ -7,7 +7,7 @@
 local ADDON, ns = ...
 
 local W = 400
-local panel, checks, deps, slider, scaleText, notice, testBtn, unlockBtn
+local panel, checks, deps, sliders, notice, testBtn, unlockBtn
 local syncing = false
 
 -- CreateFrame with a Blizzard template, or without it if the client lacks it.
@@ -69,10 +69,11 @@ local function Button(text, x, onClick)
     return b
 end
 
-local function MakeSlider(y)
+-- A size slider for the setting `key` (50% - 200%), changed out of combat only.
+local function MakeSlider(y, key, text)
     local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     label:SetPoint("TOPLEFT", panel, "TOPLEFT", 52, y - 4)
-    label:SetText("Scale")
+    label:SetText(text)
     local s, templated = Make("Slider", nil, panel, "UISliderTemplateWithLabels")
     if not templated then
         s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
@@ -84,30 +85,31 @@ local function MakeSlider(y)
     end
     s:SetOrientation("HORIZONTAL")
     s:SetSize(190, 17)
-    s:SetPoint("LEFT", label, "RIGHT", 14, 0)
+    s:SetPoint("TOPLEFT", panel, "TOPLEFT", 110, y - 4)
     s:SetMinMaxValues(0.5, 2)
     s:SetValueStep(0.05)
     pcall(s.SetObeyStepOnDrag, s, true)
     if type(s.Low) == "table" then s.Low:SetText("50%") end
     if type(s.High) == "table" then s.High:SetText("200%") end
     if type(s.Text) == "table" then s.Text:SetText("") end
-    scaleText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    scaleText:SetPoint("LEFT", s, "RIGHT", 12, 0)
+    local valueText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    valueText:SetPoint("LEFT", s, "RIGHT", 12, 0)
     s:SetScript("OnValueChanged", function(self, v)
         if syncing or type(v) ~= "number" then return end
         v = math.floor(v * 20 + 0.5) / 20
-        if InCombatLockdown() then -- the alert's scale is changed out of combat only
-            syncing = true; self:SetValue(ns.db.scale); syncing = false
+        if InCombatLockdown() then -- sizes change out of combat only
+            syncing = true; self:SetValue(ns.db[key]); syncing = false
             return
         end
-        ns.db.scale = v
+        ns.db[key] = v
         ns.Refresh()
     end)
+    sliders[#sliders + 1] = { slider = s, key = key, text = valueText }
     return s
 end
 
 local function Build()
-    checks, deps = {}, {}
+    checks, deps, sliders = {}, {}, {}
     panel = Make("Frame", "FarseerOptionsFrame", UIParent, "BackdropTemplate")
     panel:SetFrameStrata("DIALOG")
     panel:SetToplevel(true)
@@ -147,17 +149,20 @@ local function Build()
     Check(28, y, "Enabled", "maelstrom"); y = y - 26
     Check(52, y, "Icon", "icon", "maelstrom"); Check(200, y, "Text", "text", "maelstrom"); y = y - 26
     Check(52, y, "Screen edge", "edge", "maelstrom"); Check(200, y, "Pulse", "pulse", "maelstrom"); y = y - 30
-    slider = MakeSlider(y); y = y - 40
+    MakeSlider(y, "scale", "Size"); y = y - 40
 
     y = SectionHeader(y, ns.ICON.poison, "Cleanse - you")
     Check(28, y, "Enabled", "cleanseSelf"); y = y - 26
-    Check(52, y, "Poison", "cleansePoison", "cleanseSelf"); Check(200, y, "Disease", "cleanseDisease", "cleanseSelf"); y = y - 36
+    Check(52, y, "Poison", "cleansePoison", "cleanseSelf"); Check(200, y, "Disease", "cleanseDisease", "cleanseSelf"); y = y - 30
+    MakeSlider(y, "cleanseSelfScale", "Size"); y = y - 40
 
     y = SectionHeader(y, ns.ICON.party, "Cleanse - party")
-    Check(28, y, "Enabled", "cleanseParty"); y = y - 36
+    Check(28, y, "Enabled", "cleanseParty"); y = y - 30
+    MakeSlider(y, "cleansePartyScale", "Size"); y = y - 40
 
     y = SectionHeader(y, ns.ICON.purge, "Purge")
-    Check(28, y, "Enabled", "purge"); y = y - 36
+    Check(28, y, "Enabled", "purge"); y = y - 30
+    MakeSlider(y, "purgeScale", "Size"); y = y - 40
 
     local info = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     info:SetPoint("TOPLEFT", panel, "TOPLEFT", 24, y)
@@ -191,9 +196,12 @@ function ns.RefreshOptions()
         if on then d.cb.label:SetTextColor(1, 1, 1) else d.cb.label:SetTextColor(0.5, 0.5, 0.5) end
     end
     syncing = true
-    slider:SetValue(db.scale)
+    for _, sl in ipairs(sliders) do
+        local v = tonumber(db[sl.key]) or 1
+        sl.slider:SetValue(v)
+        sl.text:SetText(math.floor(v * 100 + 0.5) .. "%")
+    end
     syncing = false
-    scaleText:SetText(math.floor(db.scale * 100 + 0.5) .. "%")
     notice:SetShown(ns.NeedsReload())
     testBtn:SetText(ns.testing and "Stop test" or "Test")
     unlockBtn:SetText(ns.unlocked and "Lock" or "Unlock / Move")

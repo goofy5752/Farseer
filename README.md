@@ -19,7 +19,7 @@ Copy the folder into `World of Warcraft\_forever_\Interface\AddOns\`, then `/rel
 `/sham` (also `/farseer`, `/mwa`) opens the options panel. `/sham help` lists the commands:
 
 - `/sham test` previews every enabled indicator; `/sham unlock` / `/sham lock` lets you drag them; `/sham reset` restores the defaults.
-- `/sham scale <n>` sizes the alert; `/sham icon|text|edge|pulse` toggles an alert part (needs `/reload`).
+- `/sham scale <n>` sizes the alert; the options panel also has a Size slider for the cleanse (you / party) and Purge indicators. `/sham icon|text|edge|pulse` toggles an alert part (needs `/reload`).
 - `/sham filter types|rpd|raid` picks the cleanse aura filter (needs `/reload`): `types` = harmful auras of type Poison/Disease (default), `rpd` = `HARMFUL|RAID_PLAYER_DISPELLABLE`, `raid` = `HARMFUL|RAID`.
 - `/sham status` shows what was built; `/sham probe` builds numbered engine test squares (gone on `/reload`).
 

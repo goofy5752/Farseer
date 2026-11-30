@@ -126,7 +126,7 @@ for _, f in ipairs(env.frames) do
 end
 check(#checks == 10, "expected 10 option checkboxes, got " .. #checks)
 check(#buttons == 5, "expected close + 4 buttons, got " .. #buttons)
-check(#sliders == 1, "expected the scale slider")
+check(#sliders == 4, "expected 4 size sliders (alert, cleanse you, cleanse party, purge), got " .. #sliders)
 for _, cb in ipairs(checks) do
   cb.checked = not cb.checked; env.click(cb)
   check(ns.NeedsReload(), "options panel: a module/part change must ask for a reload")
@@ -138,6 +138,23 @@ check(FarseerDB.scale == 1.25, "scale slider did not change the scale")
 env.lockdown = true
 env.script(sliders[1], "OnValueChanged", 0.5)
 check(FarseerDB.scale == 1.25, "scale slider must not change the scale in combat")
+env.lockdown = false
+-- size sliders for cleanse (you), cleanse (party), purge: setting + engine box scale
+for i, key in ipairs({ "cleanseSelfScale", "cleansePartyScale", "purgeScale" }) do
+  local v = 0.5 + i * 0.1
+  env.script(sliders[i + 1], "OnValueChanged", v)
+  check(math.abs((FarseerDB[key] or 0) - v) < 1e-9, key .. " slider did not change the setting")
+  local seen = false
+  for f in pairs(engine) do if math.abs((rawget(f, "scale") or 0) - v) < 1e-9 then seen = true end end
+  check(seen, key .. " slider did not scale its engine frames")
+end
+env.lockdown = true
+env.script(sliders[4], "OnValueChanged", 1.9)
+check(math.abs(FarseerDB.purgeScale - 0.8) < 1e-9, "purge size must not change in combat")
+local function anyScaled(v)
+  for f in pairs(engine) do if math.abs((rawget(f, "scale") or 0) - v) < 1e-9 then return true end end
+end
+check(not anyScaled(1.9), "an engine frame was scaled in combat")
 for _, b in ipairs(buttons) do env.click(b) end -- in combat too
 env.lockdown = false
 for _, b in ipairs(buttons) do env.click(b); env.click(b) end
@@ -151,6 +168,7 @@ for f in pairs(engine) do
   for _, a in ipairs(f.anchorCalls) do
     if a[2] then check(false, f.kind .. " engine frame re-anchored in combat: " .. a[1]) end
   end
+  if rawget(f, "scaledInCombat") then check(false, f.kind .. " engine frame scaled in combat") end
 end
 
 ---------------------------------------------------------------- /sham probe

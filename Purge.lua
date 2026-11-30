@@ -9,7 +9,7 @@ local PULSE_LO, PULSE_DUR = 0.4, 0.7 -- between cleanse (0.5 / 1.4) and 5/5 (0.5
 local KEY = "fspurge"
 
 local M = ns.RegisterModule({ name = "purge", key = "purge" })
-local anchor = ns.CreateAnchor("FarseerPurgeAnchor", "purgePoint", 110, 104, "Purge")
+local anchor = ns.CreateAnchor("FarseerPurgeAnchor", "purgePoint", 110, 104, "Purge", "purgeScale")
 M.anchor = anchor
 
 local function Layout(owner, frame)
@@ -52,6 +52,8 @@ function M.Build()
     local box = CreateFrame("Frame", nil, UIParent)
     box:SetFrameStrata("HIGH")
     box:SetAllPoints(anchor)
+    box:SetScale(anchor:Scale())
+    M.box = box
     local ok, res = pcall(ns.BuildAuraSlot, {
         box = box, unit = "target", key = KEY, filter = "HELPFUL",
         candidateFilters = { includeDispelTypes = { Magic = true } },
@@ -82,6 +84,8 @@ M.preview = preview
 function M.Refresh()
     local on = ns.db.purge and true or false
     anchor:ApplyLayout(on)
+    ns.SetScaleOOC(M.box, anchor:Scale())
+    ns.SetScaleOOC(preview, anchor:Scale())
     local show = on and (ns.testing or ns.unlocked) and true or false
     preview:SetShown(show)
     if show then previewPulse:Play() else previewPulse:Stop() end

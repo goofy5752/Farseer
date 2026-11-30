@@ -43,14 +43,17 @@ ns.DEFAULTS = {
     cleansePoison = true,
     cleanseDisease = true,
     cleanseSelfPoint = { "CENTER", "CENTER", 0, 20 },
+    cleanseSelfScale = 1,
     -- cleanse: party
     cleanseParty = true,
+    cleansePartyScale = 1,
     -- "types" = HARMFUL + includeDispelTypes, "rpd" = HARMFUL|RAID_PLAYER_DISPELLABLE,
     -- "raid" = HARMFUL|RAID (no type filter for the last two)
     cleanseFilter = "types",
     -- purge
     purge = true,
     purgePoint = { "CENTER", "CENTER", 290, 150 },
+    purgeScale = 1,
 }
 
 -- Settings that shape the engine frames: changing one needs a /reload.
@@ -113,7 +116,9 @@ end
 ---------------------------------------------------------------- anchors
 -- A movable plain frame that only positions things (engine frames are
 -- anchored to it, preview copies are its children). Draggable while unlocked.
-function ns.CreateAnchor(name, pointKey, w, h, label)
+-- scaleKey: the setting holding this indicator's size; the anchor grows with
+-- it, and the module scales its own frames with ns.SetScaleOOC.
+function ns.CreateAnchor(name, pointKey, w, h, label, scaleKey)
     local a = CreateFrame("Frame", name, UIParent)
     a:SetSize(w, h)
     a:SetFrameStrata("HIGH")
@@ -140,6 +145,8 @@ function ns.CreateAnchor(name, pointKey, w, h, label)
     function a:ApplyLayout(on)
         local p = ns.db[pointKey]
         if not InCombatLockdown() then
+            local s = self:Scale()
+            self:SetSize(w * s, h * s)
             self:ClearAllPoints()
             self:SetPoint(p[1], UIParent, p[2], p[3], p[4])
         end
@@ -149,7 +156,16 @@ function ns.CreateAnchor(name, pointKey, w, h, label)
         box:SetShown(drag)
         text:SetShown(drag)
     end
+    function a:Scale()
+        return scaleKey and tonumber(ns.db[scaleKey]) or 1
+    end
     return a
+end
+
+-- Sizes change out of combat only (like positions): the engine frames are
+-- built once and are only ever moved or scaled between fights.
+function ns.SetScaleOOC(frame, s)
+    if frame and not InCombatLockdown() then frame:SetScale(s) end
 end
 
 ---------------------------------------------------------------- engine slots

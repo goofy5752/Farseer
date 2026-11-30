@@ -2,7 +2,7 @@
 ## Title: Farseer
 ## Notes: Shaman helper: 5/5 Maelstrom Weapon alert, Poison/Disease cleanse indicators for you and your party, Purge indicator for your target; all work in combat (driven by the game's own aura engine). /sham
 ## Author: goofy5752
-## Version: 1.2.0
+## Version: 1.3.0
 ## SavedVariables: FarseerDB, MaelstromAlertDB
 ## OptionalDeps: MaelstromBar
 
