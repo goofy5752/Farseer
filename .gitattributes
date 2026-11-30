@@ -2,3 +2,4 @@
 *.lua text eol=lf
 *.toc text eol=crlf
 *.tga binary
+*.sh text eol=lf

@@ -1,4 +1,4 @@
-# AllInOne Shaman
+# Farseer
 
 A World of Warcraft addon for shamans on the **Forever** (Classic+) client.
 
