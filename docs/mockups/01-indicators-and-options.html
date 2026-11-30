@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllInOne Shaman макети</title>
+<style>
+/* ---------- tokens ---------- */
+:root{
+  --bg:#1a2028;--bg2:#222a34;--line:#38414d;--tx:#e9e2d2;--mu:#a3abb5;
+  --gold:#e8c56a;--cy:#40bfff;--bronze:#9b7b45;
+  --serif:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --sans:"Segoe UI",system-ui,-apple-system,sans-serif;
+  --imp:Impact,Haettenschweiler,"Arial Narrow Bold",sans-serif;
+  --p:170,90,255;--pl:214,176,255;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--tx);font:16px/1.55 var(--sans);
+  background:radial-gradient(1200px 500px at 50% -120px,rgba(64,191,255,.10),transparent 70%),var(--bg)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px 80px}
+h1,h2,h3,h4{font-family:var(--serif);font-weight:600;margin:0}
+p{margin:0 0 12px;max-width:68ch}
+code{font:600 .92em var(--sans);color:var(--gold);background:rgba(232,197,106,.1);padding:1px 6px;border-radius:4px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.vh{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+
+/* ---------- hero + legend ---------- */
+.hero{padding:56px 0 8px}
+.hero h1{font-size:clamp(40px,6vw,64px);line-height:1;color:var(--gold);letter-spacing:.01em;text-shadow:0 0 30px rgba(232,197,106,.18)}
+.hero .lede{font-size:18px;color:#d8d0bf;margin-top:16px}
+.legend{margin-top:32px}
+.axis{display:flex;justify-content:space-between;font:14px var(--serif);color:var(--mu);padding:0 4px 8px}
+
+.axbar{height:4px;border-radius:2px;background:linear-gradient(90deg,rgb(0,153,0),rgb(var(--p)) 50%,rgb(64,191,255) 80%,rgb(255,219,64))}
+.lg-grid{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:16px;margin-top:16px}
+.lg h3{font-size:20px;margin:12px 0 4px}
+.lg p{font-size:15px;color:var(--mu)}
+.spec{position:relative;container-type:inline-size;height:150px;border-radius:6px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:radial-gradient(circle at 50% 120%,#2b3527,#141a1f 70%);box-shadow:0 0 0 1px var(--line)}
+.spec .ic{width:44px}
+.spec .edge{position:absolute}
+.spec.loud .ic{width:64px}
+.spec .lab{font-size:13px}
+.spec .plab{font-size:20px}
+.spec .tx{font-size:min(9cqw,34px)}
+.spec .halo{width:150px;height:150px;top:-40px}
+
+/* ---------- sections ---------- */
+section{margin-top:80px}
+.sh{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.sh h2{font-size:30px;color:#f1e7cf}
+.lvl{font-size:13px;color:var(--mu);display:inline-flex;align-items:center;gap:6px}
+.lvl::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.grid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:28px;align-items:start}
+.side>p{color:#d4ccbb;font-size:15px}
+.note{border-left:2px solid var(--cy);padding:8px 12px;color:#bcc5cf;font-size:14px;background:rgba(64,191,255,.05);margin:12px 0}
+.vars{display:flex;flex-direction:column;gap:4px;margin:16px 0}
+.vars.row{flex-direction:row;flex-wrap:wrap}
+.vars.row .var{flex:1 1 240px}
+.var{display:grid;grid-template-columns:30px 1fr;gap:10px;text-align:left;background:transparent;border:0;border-left:2px solid var(--line);padding:10px 12px;cursor:pointer}
+.var:hover{background:rgba(255,255,255,.03)}
+.var b{font:600 26px/1 var(--serif);color:var(--mu)}
+.var strong{display:block;font-weight:600;font-size:15px}
+.var em{font-style:normal;color:var(--mu);font-size:14px;line-height:1.45;display:block;margin-top:2px}
+.var[aria-pressed=true]{border-left-color:var(--gold);background:linear-gradient(90deg,rgba(232,197,106,.12),transparent)}
+.var[aria-pressed=true] b{color:var(--gold)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mu);margin-top:8px}
+.ctl .k{width:100%;color:var(--tx);font-weight:600;margin-top:6px}
+.pill{border:1px solid var(--line);background:var(--bg2);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.pill[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.pill i{width:9px;height:9px;border-radius:50%;background:#556}
+.pill.t-poison i{background:rgb(0,170,0)}.pill.t-dis i{background:rgb(190,130,20)}
+.chk{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:var(--tx)}
+.chk input{accent-color:var(--gold);width:16px;height:16px}
+.cap{font-size:13px;color:var(--mu);margin-top:8px}
+footer{margin-top:80px;border-top:1px solid var(--line);padding-top:24px}
+footer h2{font-size:24px;margin-bottom:8px}
+
+/* ---------- icons ---------- */
+.ic{display:inline-block;aspect-ratio:1;min-height:0;border-radius:9%;flex:none;position:relative;color:var(--c);
+  background:var(--g);box-shadow:inset 0 0 0 1px rgba(0,0,0,.7),inset 0 0 18% rgba(0,0,0,.6)}
+.ic svg{position:absolute;inset:15%;width:70%;height:70%;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.i-bolt{--g:radial-gradient(circle at 40% 35%,#86a8ff,#2b3aa8 55%,#101640);--c:#fff3a6}
+.i-poison{--g:radial-gradient(circle at 40% 35%,#6fdc6f,#1f7a1f 55%,#0b2a0b);--c:#e2ffc0}
+.i-dis{--g:radial-gradient(circle at 40% 35%,#d4ad55,#7a5212 55%,#2a1a05);--c:#ffe8b0}
+.i-magic{--g:radial-gradient(circle at 40% 35%,#d0a8ff,#5b2aa8 55%,#1d0b3d);--c:#fff}
+.i-shd{--g:radial-gradient(circle at 40% 35%,#a8dcff,#2d6aa0 55%,#0b2033);--c:#eef8ff}
+.i-fire{--g:radial-gradient(circle at 40% 60%,#ffc060,#b33a0a 55%,#3d0f02);--c:#fff1c4}
+.i-earth{--g:radial-gradient(circle at 40% 35%,#c8b388,#5a4a2a 60%,#221a0c);--c:#f6ead0}
+.i-water{--g:radial-gradient(circle at 40% 35%,#8ff0ec,#1f7f8a 55%,#062a2e);--c:#f0ffff}
+.i-totem{--g:radial-gradient(circle at 40% 35%,#e0aa66,#6e4220 60%,#2a170a);--c:#ffe6c0}
+.t-poison{--d:0,153,0;--dl:110,225,100}
+.t-dis{--d:153,102,0;--dl:235,175,70}
+.t-poison .only-dis,.t-dis .only-poi{display:none!important}
+
+/* intensity animations */
+@keyframes calm{0%,100%{box-shadow:0 0 0 2px rgb(var(--d)),0 0 4px rgba(var(--dl),.25)}50%{box-shadow:0 0 0 2px rgb(var(--dl)),0 0 13px rgba(var(--dl),.6)}}
+@keyframes med{0%,100%{box-shadow:0 0 0 2px rgb(var(--p)),0 0 6px rgba(var(--p),.5)}50%{box-shadow:0 0 0 2px rgb(var(--pl)),0 0 18px rgba(var(--p),.95)}}
+@keyframes mwp{from{opacity:.78;filter:brightness(.92);transform:scale(1)}to{opacity:1;filter:brightness(1.25);transform:scale(1.05)}}
+@keyframes edge{from{opacity:.45}to{opacity:1}}
+@keyframes breathe{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+.cal{animation:calm 2.8s ease-in-out infinite}
+.md{animation:med 1.4s ease-in-out infinite}
+.lab{font:700 1.3cqw/1 var(--serif);letter-spacing:.06em;color:rgb(var(--dl));text-shadow:0 0 4px #000,0 1px 1px #000;white-space:nowrap}
+.plab{font:1.8cqw/1 var(--imp);letter-spacing:.06em;color:rgb(var(--pl));text-shadow:0 0 8px rgba(var(--p),.9),0 1px 1px #000;white-space:nowrap}
+.halo{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(circle,rgba(64,191,255,.9) 0,rgba(64,191,255,.38) 32%,transparent 66%)}
+.tx{font:5cqw/1 var(--imp);color:rgb(255,219,64);letter-spacing:.03em;position:relative;white-space:nowrap;
+  text-shadow:0 0 12px rgba(255,190,40,.85),2px 2px 0 #4a2e00,0 0 2px #000}
+.pulse .in,.spec.loud .in{animation:mwp .85s ease-in-out infinite alternate}
+
+/* ---------- game scene ---------- */
+.scene{position:relative;container-type:inline-size;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#0d1320;
+  box-shadow:0 0 0 1px #46505d,0 24px 50px -24px #000;user-select:none;-webkit-user-select:none}
+.scene>*{position:absolute}
+.land{inset:0;width:100%;height:100%}
+.edge{inset:0;pointer-events:none;box-shadow:inset 0 0 6cqw 1cqw rgba(64,191,255,.6);z-index:5}
+.pulse .edge,.spec.loud .edge{animation:edge .85s ease-in-out infinite alternate}
+.hero-ch{left:50%;bottom:10%;height:27%;transform:translateX(-50%)}
+.uf{display:flex;align-items:center;gap:.6cqw;background:linear-gradient(#20242c,#0b0d11);border:.15cqw solid #8a7a55;border-radius:.6cqw;
+  padding:.35cqw .6cqw .35cqw .35cqw;box-shadow:0 .2cqw .8cqw #000c;z-index:3}
+.uf .pt{width:4.2cqw;aspect-ratio:1;border-radius:50%;border:.22cqw solid #c9a94f;flex:none;background:radial-gradient(circle at 50% 38%,#c9a283 0 22%,#3b4a63 23% 60%,#151b26 61%)}
+.uf .bx{flex:1;min-width:0}
+.uf .nm{font:600 1.15cqw/1.25 var(--serif);color:#ffd36b;text-shadow:0 1px 1px #000;padding:0 .3cqw}
+.bar{height:.95cqw;background:#111;margin-top:.3cqw;border:.08cqw solid #000}
+.bar i{display:block;height:100%;width:var(--w);background:linear-gradient(#45d94f,#178a1f)}
+.bar.mp i{background:linear-gradient(#4f80ff,#1d3fa8)}
+.ply{left:1.5cqw;top:2.5%;width:21cqw}
+.tgt{left:24cqw;top:2.5%;width:21cqw;flex-direction:row-reverse}
+.tgt .nm{background:linear-gradient(90deg,#8a1414,#3a0808);color:#fff}
+.tgt .pt{background:radial-gradient(circle at 50% 40%,#9a7bd0 0 22%,#2c1844 23% 60%,#120a1e 61%)}
+.buffs{position:absolute;top:calc(100% + .4cqw);left:.4cqw;display:flex;gap:.3cqw}
+.buffs .ic{width:2.2cqw}
+.pty{left:1.5cqw;width:15cqw;padding:.25cqw .5cqw .25cqw .25cqw}
+.pty .pt{width:3cqw}
+.pty .nm{font-size:1cqw}
+.pty .bar{height:.7cqw}
+.fd{position:absolute;left:calc(100% + .8cqw);top:50%;transform:translateY(-50%);display:none}
+.fd .ic{width:2.8cqw}
+.pty.deb{border-color:rgb(var(--dl));box-shadow:0 0 0 .15cqw rgb(var(--d)),0 0 1.6cqw rgba(var(--dl),.55);animation:fr 2.8s ease-in-out infinite}
+.pty.deb .fd{display:block}
+.pty.debl{border-color:rgb(var(--dl));box-shadow:0 0 .8cqw rgba(var(--dl),.4)}
+@keyframes fr{50%{box-shadow:0 0 0 .15cqw rgb(var(--dl)),0 0 2.6cqw rgba(var(--dl),.75)}}
+.ab{left:50%;bottom:2%;transform:translateX(-50%);display:flex;gap:.35cqw;padding:.5cqw;z-index:3;
+  background:linear-gradient(#2a2620,#100e0b);border:.15cqw solid #6d5f44;border-radius:.4cqw;box-shadow:0 .3cqw 1cqw #000}
+.ab>span{position:relative}
+.ab .ic{width:3.6cqw;border-radius:.3cqw}
+.ab .kb{position:absolute;top:.15cqw;right:.3cqw;font:600 .8cqw/1 var(--sans);color:#ddd;text-shadow:0 0 2px #000;z-index:1}
+.ab .glowP .ic{animation:med 1.4s ease-in-out infinite}
+
+/* indicators inside scene */
+.mw{left:50%;top:8%;transform:translateX(-50%) scale(var(--s,1));transform-origin:50% 0;z-index:6}
+.mw .in{display:flex;flex-direction:column;align-items:center}
+.mw .ic{width:8cqw;box-shadow:inset 0 0 0 .15cqw #000,0 0 0 .15cqw rgba(64,191,255,.7)}
+.mw .halo{width:22cqw;height:22cqw;top:-7cqw}
+.mw .tx{margin-top:.8cqw}
+.selfA{left:50%;top:41%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.6cqw;z-index:4}
+.selfA .ic{width:3.8cqw}
+.selfB{left:50%;bottom:7.5%;transform:translateX(-50%);width:15cqw;height:4.2cqw;z-index:2}
+.selfB .ring{position:absolute;inset:0;border-radius:50%;border:.4cqw solid rgba(var(--dl),.95);
+  box-shadow:0 0 1.4cqw rgba(var(--dl),.6),inset 0 0 1.4cqw rgba(var(--dl),.45);background:radial-gradient(ellipse,rgba(var(--dl),.3),transparent 70%);animation:breathe 3s ease-in-out infinite}
+.selfB .ic{position:absolute;left:calc(100% + .4cqw);top:-2.4cqw;width:2.6cqw}
+.selfB .lab{position:absolute;left:calc(100% + 3.5cqw);top:-1.6cqw;font-size:1.1cqw}
+.selfC{left:26.5cqw;bottom:11.5%;display:flex;align-items:center;gap:.6cqw;z-index:4;background:rgba(8,12,10,.82);
+  border-radius:3cqw;padding:.3cqw 1.1cqw .3cqw .3cqw}
+.selfC .ic{width:2.5cqw;border-radius:50%}
+.selfC .lab{font-size:1.05cqw}
+.partyA{left:50%;top:54%;transform:translateX(-50%);display:flex;gap:1.1cqw;z-index:4}
+.pa{display:flex;flex-direction:column;align-items:center;gap:.35cqw;width:5cqw}
+.pa .ic{width:2.6cqw}
+.pa small{font:600 .95cqw/1 var(--sans);color:#f2ead8;text-shadow:0 0 3px #000}
+.partyC{left:50%;top:53.5%;transform:translateX(-50%);display:flex;gap:.7cqw;z-index:4}
+.pip{width:2cqw;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:700 1cqw/1 var(--sans);color:#fff;
+  background:rgb(var(--d));text-shadow:0 0 2px #000}
+.purgeA{left:47cqw;top:3%;display:flex;align-items:center;gap:.8cqw;z-index:4}
+.purgeA .ic{width:3.4cqw}
+.purgeB{left:68%;top:9%;display:flex;flex-direction:column;align-items:center;gap:.5cqw;z-index:6}
+.purgeB .ic{width:4.2cqw}
+.purgeC{position:absolute;bottom:calc(100% + 1cqw);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3cqw}
+.purgeC .ic{width:2.4cqw!important}
+.purgeC .plab{font-size:1.2cqw}
+.toast{left:50%;top:2.5%;transform:translateX(-50%);z-index:9;font:600 1.2cqw var(--sans);color:#ffe9a8;background:#000b;border:1px solid #6d5f44;border-radius:.4cqw;padding:.4cqw 1cqw;white-space:nowrap}
+.unlocked .mv:not([hidden]){outline:.18cqw dashed #ffd36b;outline-offset:.5cqw;cursor:move;touch-action:none;background:rgba(255,211,107,.07)}
+.unlocked .mv::after{content:attr(data-label);position:absolute;bottom:calc(100% + .9cqw);left:0;font:600 1cqw/1 var(--sans);color:#ffd36b;background:#000c;padding:.25cqw .5cqw;white-space:nowrap}
+
+/* ---------- options: shared ---------- */
+.optgrid{display:grid;grid-template-columns:minmax(330px,410px) 1fr;gap:28px;align-items:start}
+.panel{font:14px/1.4 var(--sans);color:#ece4d0}
+.off{opacity:.38;pointer-events:none}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:20px;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--rt)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:var(--rk);border:2px solid #000}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rt)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--rk);border:2px solid #000}
+.sl{display:grid;grid-template-columns:auto 1fr 44px;gap:10px;align-items:center;margin-top:6px}
+.sl output{text-align:right;font-variant-numeric:tabular-nums}
+
+/* A: classic Blizzard-ish */
+.pA{background:linear-gradient(#1d1b17,#0e0d0b);border:2px solid #6b6253;border-radius:4px;
+  box-shadow:0 0 0 3px #1d1a15,0 0 0 5px #8f846c,0 0 0 6px #2a2620,0 16px 40px #000;--rt:linear-gradient(#050505,#2c2a26);--rk:radial-gradient(circle at 40% 35%,#ffe9a0,#b8892a)}
+.pA-hd{position:relative;text-align:center;padding:10px;font:600 18px var(--serif);color:#ffd100;text-shadow:1px 1px 0 #000;
+  background:linear-gradient(#3b3529,#1f1b14);border-bottom:1px solid #6b6253}
+.pA-hd small{font-size:12px;color:#b8ab8a;margin-left:6px}
+.pA-hd .x{position:absolute;right:8px;top:9px;width:22px;height:22px;border:1px solid #2b0703;border-radius:3px;background:linear-gradient(#a3170f,#5c0a05);color:#ffd9a0;line-height:18px;cursor:pointer}
+.pA-bd{padding:6px 16px 12px}
+.pA h4{display:flex;align-items:center;gap:8px;font-size:15px;color:#ffd100;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid #3a342a}
+.pA h4 .ic{width:22px}
+.ccb{display:flex;align-items:center;gap:8px;cursor:pointer;padding:2px 0}
+.ccb i{width:16px;height:16px;flex:none;border:1px solid #8a8170;background:linear-gradient(#050505,#22201b);border-radius:2px;display:grid;place-items:center;font:900 13px/1 var(--sans);color:#ffd100}
+.ccb input:checked+i::after{content:"✓"}
+.ccb input:focus-visible+i{outline:2px solid var(--cy)}
+.sub{padding-left:24px}
+.sub.cols{display:grid;grid-template-columns:1fr 1fr}
+.pA-ft{display:flex;gap:6px;padding:10px 16px 14px;border-top:1px solid #3a342a;flex-wrap:wrap}
+.rb{background:linear-gradient(#a3170f,#5c0a05);border:1px solid #2b0703;box-shadow:inset 0 1px 0 #d6493b,0 0 0 1px #8a7a55;color:#ffd100;font-weight:600;padding:5px 12px;border-radius:3px;cursor:pointer}
+.rb:hover{filter:brightness(1.2)}
+
+/* B: modern tiles */
+.pB{background:linear-gradient(160deg,rgba(32,40,56,.97),rgba(13,17,25,.98));border:1px solid rgba(64,191,255,.28);border-radius:14px;padding:16px;
+  box-shadow:0 0 0 1px #000,0 20px 50px #000b,inset 0 1px 0 rgba(255,255,255,.06);--rt:linear-gradient(90deg,#1b6f9c,#40bfff);--rk:#e9f7ff}
+.pB-hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pB-hd .ic{width:38px;box-shadow:0 0 16px rgba(64,191,255,.55),inset 0 0 0 1px #000}
+.pB-hd b{font:600 19px var(--serif);color:rgb(255,219,64);display:block}
+.pB-hd small{color:#8fa0b5}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:start;padding:12px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);transition:background .2s,border-color .2s}
+.tile.wide{grid-column:1/-1}
+.tile.on{border-color:rgba(64,191,255,.45);background:rgba(64,191,255,.07)}
+.tile .ic{width:34px}
+.tile h4{font:600 14px var(--sans);color:#fff}
+.tile p{grid-column:1/-1;font-size:12.5px;color:#9fb0c3;margin:2px 0 0}
+.tile .xtra{grid-column:1/-1;margin-top:6px}
+.tile:not(.on) .ic{filter:grayscale(1) brightness(.6)}
+.sw{position:relative;display:inline-block;width:40px;height:22px;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:11px;background:#39424f;transition:background .2s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#dfe6ee;transition:transform .2s}
+.sw input:checked+i{background:linear-gradient(90deg,#1b8fd0,#40bfff)}
+.sw input:checked+i::after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid #fff;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{cursor:pointer}
+.chip span{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid #3b4757;color:#9fb0c3;font-size:12.5px}
+.chip input:checked+span{border-color:#40bfff;color:#e9f7ff;background:rgba(64,191,255,.15)}
+.chip input:focus-visible+span{outline:2px solid #fff}
+.pB-ft{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.mb{border-radius:8px;padding:7px 14px;cursor:pointer;border:1px solid #3b4757;background:transparent;color:#dfe6ee}
+.mb.pri{background:linear-gradient(#3cb4f0,#1b7fc0);border-color:#40bfff;color:#fff;font-weight:600}
+.mb:hover{filter:brightness(1.15)}
+
+/* C: sidebar + tabs */
+.pC{display:grid;grid-template-columns:148px 1fr;background:#15181f;border:1px solid #4a3f2a;border-radius:8px;overflow:hidden;box-shadow:0 16px 40px #000;
+  --rt:#2a2f3a;--rk:linear-gradient(#ffe9a0,#c99a3a)}
+.pC-hd{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:9px 14px;background:linear-gradient(#262a33,#191c23);border-bottom:2px solid var(--bronze)}
+.pC-hd b{font:600 16px var(--serif);color:#ffd100}
+.pC-hd small{color:#8b93a0}
+.nav{background:#0f1116;display:flex;flex-direction:column;border-right:1px solid #2a2e37}
+.tab{display:flex;align-items:center;gap:8px;padding:9px 10px;background:none;border:0;border-left:3px solid transparent;text-align:left;cursor:pointer;color:#c9c2b2;font-size:13px}
+.tab .ic{width:24px}
+.tab .dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:#4a505a}
+.tab.on .dot{background:#3fd04a;box-shadow:0 0 6px #3fd04a}
+.tab[aria-selected=true]{background:#1d212a;border-left-color:#ffd100;color:#fff}
+.nav .acts{margin-top:auto;display:flex;flex-direction:column;gap:5px;padding:10px}
+.nav .acts button{font-size:12px;padding:5px 6px;border-radius:4px;background:#232833;border:1px solid #3a404c;color:#e6dfcf;cursor:pointer}
+.nav .acts button:first-child{border-color:var(--bronze);color:#ffd100}
+.pane{padding:16px;min-height:330px}
+.pane-hd{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.pane-hd .ic{width:40px}
+.pane-hd h4{font-size:17px;color:#ffd100;flex:1}
+.pane p{font-size:13px;color:#9aa3ae}
+.pane .ccb{padding:4px 0}
+
+@media (max-width:900px){
+  .grid,.optgrid{grid-template-columns:1fr}
+  .lg-grid{grid-template-columns:1fr}
+  .wrap{padding:0 16px 60px}
+}
+@media (max-width:460px){.pC{grid-template-columns:1fr}.nav{flex-direction:row;flex-wrap:wrap}.tiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- icon glyphs + scene gradients (defined once) -->
+<svg class="sprite" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1a2e"/><stop offset=".6" stop-color="#36405e"/><stop offset="1" stop-color="#4b4a5c"/></linearGradient>
+    <linearGradient id="grd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3527"/><stop offset="1" stop-color="#0d120c"/></linearGradient>
+    <radialGradient id="moon"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".5"/><stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <symbol id="g-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M14 1 4 14h6.5L8.5 23 20 9h-6.6z"/></symbol>
+  <symbol id="g-drop" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1.5C8 8 5 11.5 5 15.5a7 7 0 0 0 14 0c0-4-3-7.5-7-14zM8.4 14.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zm4.2 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM10.6 18h2.8v1.4h-2.8z"/></symbol>
+  <symbol id="g-blob" viewBox="0 0 24 24"><g fill="currentColor" stroke="currentColor" stroke-width="1.5"><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"/><circle cx="12" cy="12" r="5.3"/><circle cx="12" cy="3.2" r="1.6"/><circle cx="12" cy="20.8" r="1.6"/><circle cx="3.2" cy="12" r="1.6"/><circle cx="20.8" cy="12" r="1.6"/><circle cx="5.8" cy="5.8" r="1.4"/><circle cx="18.2" cy="5.8" r="1.4"/><circle cx="5.8" cy="18.2" r="1.4"/><circle cx="18.2" cy="18.2" r="1.4"/></g><circle cx="10.3" cy="10.8" r="1.3" fill="#3a2406"/><circle cx="13.8" cy="13.4" r="1" fill="#3a2406"/></symbol>
+  <symbol id="g-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M11 2l2.1 7.4L20.5 11.5l-7.4 2.1L11 21l-2.1-7.4L1.5 11.5l7.4-2.1z"/><path fill="currentColor" d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z" opacity=".85"/></symbol>
+  <symbol id="g-flame" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5c1.2 4 6 6.2 6 12a6 6 0 0 1-12 0c0-3 1.7-4.8 3-6 0 2.2 1 3.4 2.3 3.6C11 8 10 5 12 1.5z"/></symbol>
+  <symbol id="g-wave" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M2 8c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1M2 14c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1M5 20c2-2 4-2 6 0s4 2 6 0"/></symbol>
+  <symbol id="g-orb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 3"/></symbol>
+  <symbol id="g-totem" viewBox="0 0 24 24"><path fill="currentColor" d="M9 2h6v5H9zM4 8h16l-2 3H6zM8 12h8v4H8zM10 17h4v6h-4z"/></symbol>
+</svg>
+
+<main class="wrap">
+
+<header class="hero">
+  <h1>AllInOne Shaman</h1>
+  <p class="lede">Макет на новия адон: от единичната аларма за 5 стака Maelstrom Weapon към всичко, което ти трябва като Enhancement шаман. За всяка част има 2–3 варианта. Кликни вариант, за да го видиш на сцената, и си избери.</p>
+
+  <div class="legend" aria-label="Сила на сигнала">
+    <div class="axis"><span>спокойно</span><span>средно</span><span>най-силно</span></div>
+    <div class="axbar"></div>
+    <div class="lg-grid">
+      <div class="lg">
+        <div class="spec t-poison"><span class="ic i-poison cal"><svg><use href="#g-drop"/></svg></span><b class="lab">CURE POISON</b></div>
+        <h3>Почистване</h3>
+        <p>Малка икона с рамка в цвета на дебъфа и бавно „дишане“. Без светене по ръба на екрана, без голям текст.</p>
+      </div>
+      <div class="lg">
+        <div class="spec"><span class="ic i-magic md"><svg><use href="#g-spark"/></svg></span><b class="plab">PURGE</b></div>
+        <h3>Purge</h3>
+        <p>Лилава арканна рамка, кратък етикет, по-жив пулс. Хваща окото, но не крещи.</p>
+      </div>
+      <div class="lg">
+        <div class="spec loud"><div class="edge"></div><div class="in" style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative"><span class="halo"></span><span class="ic i-bolt"><svg><use href="#g-bolt"/></svg></span><b class="tx">LIGHTNING BOLT!</b></div></div>
+        <h3>5/5 Maelstrom</h3>
+        <p>Голяма икона със синьо сияние, огромен златен текст, светене по ръба на екрана, бърз пулс. Нищо друго не бива да е толкова силно.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ 1. self cleanse ============ -->
+<section id="sec-self">
+  <div class="sh"><h2>Почистване на себе си</h2><span class="lvl" style="--c:rgb(0,170,0)">спокойно</span></div>
+  <div class="grid">
+    <div class="side">
+      <p>Когато ти самият имаш Poison или Disease — единствените дебъфи, които шаманът маха. Показва се иконата на самия дебъф с рамка в цвета на типа: зелено за отрова, кафяво-охра за болест.</p>
+      <div class="vars" data-scene="sc-self">
+        <button class="var" data-v="A" aria-pressed="true"><b>A</b><span><strong>Под алерта</strong><em>Винаги на едно и също място в центъра; когато светне и 5/5, двете се борят за погледа ти.</em></span></button>
+        <button class="var" data-v="B" aria-pressed="false"><b>B</b><span><strong>Ореол в краката</strong><em>Гледаш героя си постоянно, затова се хваща периферно; в бой с много ефекти по земята може да се слее.</em></span></button>
+        <button class="var" data-v="C" aria-pressed="false"><b>C</b><span><strong>Значка над лентата</strong><em>Най-тихо и подредено, до бутоните за почистване; лесно се пропуска, ако не поглеждаш надолу.</em></span></button>
+      </div>
+      <div class="ctl" data-scene="sc-self">
+        <span class="k">Пробвай</span>
+        <button class="pill t-poison" data-dt="poison" aria-pressed="true"><i></i>Отрова</button>
+        <button class="pill t-dis" data-dt="disease" aria-pressed="false"><i></i>Болест</button>
+        <label class="chk"><input type="checkbox" data-st="mw" checked>5/5 алерт за сравнение</label>
+      </div>
+    </div>
+    <div><div class="scene" id="sc-self"></div></div>
+  </div>
+</section>
+
+<!-- ============ 2. party ============ -->
+<section id="sec-party">
+  <div class="sh"><h2>Почистване на групата</h2><span class="lvl" style="--c:rgb(0,170,0)">спокойно</span></div>
+  <div class="grid">
+    <div class="side">
+      <p>Някой от групата има отрова или болест. Същата цветова логика като при теб, но още по-тихо.</p>
+      <div class="note">Играта позволява само показване или скриване за всеки слот (party1–party4); адонът не може да подрежда или брои. Затова всеки член има фиксирано място: Мария е винаги трета, дори Петър да е чист.</div>
+      <div class="vars" data-scene="sc-party">
+        <button class="var" data-v="A" aria-pressed="false"><b>A</b><span><strong>Ред в центъра</strong><em>Всичко е под погледа ти; но трябва да прочетеш името и чак после да намериш рамката за клик.</em></span></button>
+        <button class="var" data-v="B" aria-pressed="true"><b>B</b><span><strong>Върху рамките</strong><em>Виждаш точно кого да кликнеш; но рамките са в ъгъла, извън фокуса ти.</em></span></button>
+        <button class="var" data-v="C" aria-pressed="false"><b>C</b><span><strong>Точки в центъра + рамки</strong><em>Четири фиксирани точки казват „някой има нужда“, оцветената рамка казва кой; малко повече елементи на екрана.</em></span></button>
+      </div>
+      <div class="ctl" data-scene="sc-party">
+        <span class="k">Кликни член, за да смениш дебъфа</span>
+        <span id="members" style="display:contents"></span>
+        <label class="chk"><input type="checkbox" data-st="selfOn" checked>Покажи и моя индикатор</label>
+      </div>
+    </div>
+    <div><div class="scene" id="sc-party"></div></div>
+  </div>
+</section>
+
+<!-- ============ 3. purge ============ -->
+<section id="sec-purge">
+  <div class="sh"><h2>Purge върху целта</h2><span class="lvl" style="--c:rgb(var(--p))">средно</span></div>
+  <div class="grid">
+    <div class="side">
+      <p>Враждебната ти цел има магически бъф, който Purge може да махне. Иконата на самия бъф с лилава рамка и етикет PURGE. По-жив пулс от почистването, но без светене по ръба.</p>
+      <div class="vars" data-scene="sc-purge">
+        <button class="var" data-v="A" aria-pressed="true"><b>A</b><span><strong>До рамката на целта</strong><em>Логично, до врага и бъфовете му; горе вляво е далеч от центъра на действието.</em></span></button>
+        <button class="var" data-v="B" aria-pressed="false"><b>B</b><span><strong>До централния алерт</strong><em>В полезрението ти; ако светне заедно с 5/5, центърът става претрупан.</em></span></button>
+        <button class="var" data-v="C" aria-pressed="false"><b>C</b><span><strong>Върху бутона Purge</strong><em>Свети самият бутон, както proc-овете в играта; работи само ако Purge е на лентата ти.</em></span></button>
+      </div>
+      <div class="ctl" data-scene="sc-purge">
+        <label class="chk"><input type="checkbox" data-st="mw" checked>5/5 алерт за сравнение</label>
+      </div>
+    </div>
+    <div><div class="scene" id="sc-purge"></div></div>
+  </div>
+</section>
+
+<!-- ============ 4. options ============ -->
+<section id="sec-opt">
+  <div class="sh"><h2>Настройки в играта</h2><span class="lvl" style="--c:var(--gold)">отваря се с <code>/sham</code></span></div>
+  <p style="color:#d4ccbb">Всеки модул се включва и изключва поотделно. Превключвателите тук работят и превюто вдясно реагира веднага. „Тест“ показва индикаторите един по един, от най-тихия към най-силния. „Отключи / Премести“ позволява да ги влачиш с мишката.</p>
+  <div class="vars row" data-scene="opt">
+    <button class="var" data-v="A" aria-pressed="false"><b>A</b><span><strong>Класически панел</strong><em>Изглежда като част от играта и е познат; дълъг списък, по-бавен за преглед.</em></span></button>
+    <button class="var" data-v="B" aria-pressed="true"><b>B</b><span><strong>Модулни плочки</strong><em>Модерно, всеки модул с иконата си и голям превключвател; заема повече място на екрана.</em></span></button>
+    <button class="var" data-v="C" aria-pressed="false"><b>C</b><span><strong>Странична лента с табове</strong><em>Компактно и лесно за нови модули; не виждаш настройките на всички модули наведнъж.</em></span></button>
+  </div>
+  <div class="optgrid">
+    <div id="panels"></div>
+    <div>
+      <div class="scene" id="sc-opt"></div>
+      <p class="cap">В превюто са използвани: себе си A, група B, Purge A. Сцената показва всички случаи наведнъж: ти си с отрова, Петър с отрова, Мария с болест, целта има магически бъф.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <h2>Как да избереш</h2>
+  <p>Напиши ми буквите, например „себе си B, група C, Purge A, настройки B“. Може и комбинация, като „A, но с ореола от B“.</p>
+</footer>
+</main>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const IC=(t,g,c='')=>`<span class="ic i-${t} ${c}"><svg><use href="#g-${g}"/></svg></span>`;
+const DI=c=>IC('poison','drop','only-poi '+c)+IC('dis','blob','only-dis '+c);
+const DL=`<b class="lab only-poi">CURE POISON</b><b class="lab only-dis">CURE DISEASE</b>`;
+const PARTY=['Ана','Петър','Мария','Иван'];
+const BAR=[['bolt','bolt'],['shd','bolt'],['fire','flame'],['earth','orb'],['magic','spark','pg'],['poison','drop'],['dis','blob'],['water','wave'],['totem','totem'],['fire','totem'],['shd','orb'],['water','wave']];
+const KEYS='1234567890-=';
+
+const LAND=`<svg class="land" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<rect width="160" height="90" fill="url(#sky)"/><circle cx="124" cy="15" r="17" fill="url(#moon)"/><circle cx="124" cy="15" r="3" fill="#e6f0ff" opacity=".75"/>
+<path d="M0 50 14 37l12 9 14-15 18 16 16-12 18 13 18-15 18 12 16-9 16 10v14H0z" fill="#232c44"/>
+<path d="M0 55q30-9 60-1t60-2 40 2v8H0z" fill="#1b2433"/><rect y="54" width="160" height="36" fill="url(#grd)"/>
+<path d="M70 90 78 55h4l8 35z" fill="#46463a" opacity=".45"/>
+<g fill="#0e141a"><path d="M6 60l4-13 4 13zM16 58l3-9 3 9zM132 59l4-12 4 12zM142 61l5-15 5 15zM150 58l3-8 3 8z"/></g>
+<rect y="47" width="160" height="12" fill="#9fb4d6" opacity=".06"/></svg>`;
+
+const HERO=`<svg class="hero-ch" viewBox="0 0 60 100" aria-hidden="true"><ellipse cx="30" cy="95" rx="20" ry="4" fill="#000" opacity=".5"/>
+<g fill="#0c1017" stroke="rgba(120,180,235,.4)" stroke-width=".8"><path d="M10 56h3l-1.5 27h-3zM47 56h3l2 27h-3z"/><circle cx="9.5" cy="85" r="3.6"/><path d="M49 80l7 3-5 6z"/>
+<path d="M12 30h6l-2 28h-5zM42 30h6l1 28h-5zM20 26h20l-2 30H22z"/><path d="M22 55h16l2 38h-7l-3-30-3 30h-7z"/><ellipse cx="18" cy="28" rx="9" ry="6"/><ellipse cx="42" cy="28" rx="9" ry="6"/><circle cx="30" cy="16" r="7"/></g>
+<g fill="#7fd6ff" opacity=".8"><circle cx="8" cy="40" r="1.3"/><circle cx="53" cy="47" r="1.1"/><circle cx="30" cy="66" r="1"/></g></svg>`;
+
+const uf=(n,cls,hp,mp,st='',extra='')=>`<div class="uf ${cls}" ${st}><span class="pt"></span><div class="bx"><div class="nm">${n}</div><div class="bar"><i style="--w:${hp}%"></i></div><div class="bar mp"><i style="--w:${mp}%"></i></div></div>${extra}</div>`;
+
+function sceneHTML(){
+  return LAND+`<div class="edge"></div>
+<div class="selfB dsp"><i class="ring"></i>${DI('cal')}${DL}</div>${HERO}
+${uf('Бурян','ply',86,64)}
+${uf('Сенчест жрец','tgt',72,90,'',`<div class="buffs">${IC('magic','spark')}${IC('shd','orb')}</div>`)}
+${PARTY.map((n,i)=>uf(n,'pty dsp',[78,55,91,64][i],[40,70,55,80][i],`data-slot="${i}" style="top:${16+i*8.6}%"`,`<span class="fd">${DI('cal')}</span>`)).join('')}
+<div class="ab">${BAR.map((b,i)=>`<span class="${b[2]||''}"><i class="kb">${KEYS[i]}</i>${IC(b[0],b[1])}${b[2]?`<span class="purgeC" hidden>${IC('magic','spark','md')}<b class="plab">PURGE</b></span>`:''}</span>`).join('')}</div>
+<div class="mw mv" data-label="Maelstrom 5/5"><div class="in"><span class="halo"></span>${IC('bolt','bolt')}<b class="tx">LIGHTNING BOLT!</b></div></div>
+<div class="selfA mv dsp" data-label="Почистване">${DI('cal')}${DL}</div>
+<div class="selfC dsp">${DI('cal')}${DL}</div>
+<div class="partyA">${PARTY.map((n,i)=>`<div class="pa dsp" data-slot="${i}">${DI('cal')}<small>${n}</small></div>`).join('')}</div>
+<div class="partyC">${PARTY.map((n,i)=>`<span class="pip dsp cal" data-slot="${i}">${n[0]}</span>`).join('')}</div>
+<div class="purgeA mv" data-label="Purge">${IC('magic','spark','md')}<b class="plab">PURGE</b></div>
+<div class="purgeB">${IC('magic','spark','md')}<b class="plab">PURGE</b></div>
+<div class="toast" hidden>Тест: показвам индикаторите с примерни данни</div>`;
+}
+
+/* ---------- options state ---------- */
+const DEF={mw:true,mwIcon:true,mwText:true,mwEdge:true,mwPulse:true,scale:100,self:true,poison:true,disease:true,party:true,purge:true};
+let O={...DEF};
+
+/* ---------- scenes ---------- */
+const S={
+  'sc-self':{sec:'self',v:'A',dt:'poison',mw:true,selfOn:true},
+  'sc-party':{sec:'party',v:'B',slots:[null,'poison',null,'disease'],mw:false,selfOn:true},
+  'sc-purge':{sec:'purge',v:'A',mw:true,selfOn:false},
+  'sc-opt':{sec:'opt'}
+};
+for(const id in S){const el=$('#'+id);el.innerHTML=sceneHTML();el.st=S[id];}
+
+function view(sc){
+  const s=sc.st;
+  if(s.sec!=='opt') return {
+    mw:{on:s.mw,icon:1,text:1,edge:1,pulse:1,scale:1},
+    self:s.selfOn?{v:s.sec==='self'?s.v:'A',dt:s.dt||'poison'}:null,
+    party:s.sec==='party'?{v:s.v,slots:s.slots}:null,
+    purge:s.sec==='purge'?s.v:null};
+  const t=sc.step??9;
+  return {
+    mw:{on:O.mw&&t>=4,icon:O.mwIcon,text:O.mwText,edge:O.mwEdge,pulse:O.mwPulse,scale:O.scale/100},
+    self:O.self&&(O.poison||O.disease)&&t>=1?{v:'A',dt:O.poison?'poison':'disease'}:null,
+    party:O.party&&t>=2?{v:'B',slots:[null,'poison','disease',null]}:null,
+    purge:O.purge&&t>=3?'A':null};
+}
+const setDT=(e,d)=>{e.classList.toggle('t-poison',d==='poison');e.classList.toggle('t-dis',d==='disease')};
+function R(sc){
+  const v=view(sc),q=s=>$(s,sc),tg=(e,on)=>{e.hidden=!on},m=v.mw;
+  tg(q('.mw'),m.on&&(m.icon||m.text));tg(q('.mw .ic'),m.icon);tg(q('.mw .halo'),m.icon);tg(q('.mw .tx'),m.text);
+  tg(q('.edge'),m.on&&m.edge);sc.classList.toggle('pulse',!!m.pulse);q('.mw').style.setProperty('--s',m.scale);
+  for(const k of 'ABC'){const e=q('.self'+k);tg(e,!!v.self&&v.self.v===k);if(v.self)setDT(e,v.self.dt);}
+  const P=v.party;
+  tg(q('.partyA'),!!P&&P.v==='A');tg(q('.partyC'),!!P&&P.v==='C');
+  $$('[data-slot]',sc).forEach(e=>{
+    const d=P?P.slots[e.dataset.slot]:null;setDT(e,d);
+    if(e.classList.contains('pty')){e.classList.toggle('deb',!!d&&P.v==='B');e.classList.toggle('debl',!!d&&P.v==='C');}
+    else e.style.visibility=d?'visible':'hidden';
+  });
+  tg(q('.purgeA'),v.purge==='A');tg(q('.purgeB'),v.purge==='B');
+  tg(q('.purgeC'),v.purge==='C');q('.ab .pg').classList.toggle('glowP',v.purge==='C');
+}
+
+/* variant pickers */
+$$('.vars').forEach(g=>g.addEventListener('click',e=>{
+  const b=e.target.closest('.var');if(!b)return;
+  $$('.var',g).forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(g.dataset.scene==='opt'){$$('#panels .panel').forEach(p=>p.hidden=p.dataset.p!==b.dataset.v);return;}
+  const sc=$('#'+g.dataset.scene);sc.st.v=b.dataset.v;R(sc);
+}));
+/* per-scene controls */
+$$('.ctl').forEach(c=>{
+  const sc=$('#'+c.dataset.scene);
+  c.addEventListener('change',e=>{const k=e.target.dataset.st;if(k){sc.st[k]=e.target.checked;R(sc);}});
+  c.addEventListener('click',e=>{const b=e.target.closest('[data-dt]');if(!b)return;
+    sc.st.dt=b.dataset.dt;$$('[data-dt]',c).forEach(x=>x.setAttribute('aria-pressed',x===b));R(sc);});
+});
+/* party member cycling */
+const CYC=[null,'poison','disease'],CN={null:'чист',poison:'отрова',disease:'болест'};
+function members(){
+  const s=S['sc-party'];
+  $('#members').innerHTML=PARTY.map((n,i)=>{const d=s.slots[i];return `<button class="pill ${d==='poison'?'t-poison':d==='disease'?'t-dis':''}" data-m="${i}"><i></i>${n}: ${CN[d]}</button>`}).join('');
+}
+$('#members').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;
+  const s=S['sc-party'],i=+b.dataset.m;s.slots[i]=CYC[(CYC.indexOf(s.slots[i])+1)%3];members();R($('#sc-party'));});
+members();
+
+/* ---------- options panels ---------- */
+const MOD={
+  mw:['bolt','bolt','Maelstrom Weapon','Голям алерт, когато Maelstrom Weapon стигне 5 стака. Време за Lightning Bolt.','Maelstrom'],
+  self:['poison','drop','Почистване на себе си','Тиха икона, когато имаш отрова или болест, която можеш да махнеш.','Себе си'],
+  party:['water','wave','Почистване на групата','Показва кой от групата има отрова или болест.','Група'],
+  purge:['magic','spark','Purge','Показва, когато целта ти има магически бъф, който Purge маха.','Purge']};
+const SUB={mw:[['mwIcon','Икона'],['mwText','Текст'],['mwEdge','Светене по ръба'],['mwPulse','Пулсиране']],self:[['poison','Отрова'],['disease','Болест']]};
+const SL=`<label class="sl">Мащаб <input type="range" min="50" max="150" step="5" data-k="scale"><output data-o="scale"></output></label>`;
+const cb=(k,t)=>`<label class="ccb"><input class="vh" type="checkbox" data-k="${k}"><i></i>${t}</label>`;
+const sw=(k,t)=>`<label class="sw" title="${t}"><input class="vh" type="checkbox" data-k="${k}" aria-label="${t}"><i></i></label>`;
+const chip=(k,t)=>`<label class="chip"><input class="vh" type="checkbox" data-k="${k}"><span>${t}</span></label>`;
+const ACTS=(c)=>`<button class="${c}" data-act="test">Тест</button><button class="${c.replace('pri','')}" data-act="unlock">Отключи / Премести</button><button class="${c.replace('pri','')}" data-act="reset">Нулирай</button>`;
+const subs=(k,f)=>(SUB[k]||[]).map(([a,t])=>f(a,t)).join('');
+
+const pA=`<div class="panel pA" data-p="A" hidden><div class="pA-hd">AllInOne Shaman<small>v0.1</small><button class="x" aria-label="Затвори">×</button></div><div class="pA-bd">
+${Object.entries(MOD).map(([k,m])=>`<h4>${IC(m[0],m[1])}${m[2]}</h4>${cb(k,'Включено')}${SUB[k]||k==='mw'?`<div class="sub${k==='self'?' cols':''}" data-dep="${k}">${subs(k,cb)}${k==='mw'?SL:''}</div>`:''}`).join('')}
+</div><div class="pA-ft">${ACTS('rb')}</div></div>`;
+
+const pB=`<div class="panel pB" data-p="B"><div class="pB-hd">${IC('bolt','bolt')}<div><b>AllInOne Shaman</b><small>Отваря се с /sham</small></div></div><div class="tiles">
+${Object.entries(MOD).map(([k,m])=>`<div class="tile ${k==='mw'?'wide':''}" data-mod="${k}">${IC(m[0],m[1])}<h4>${m[2]}</h4>${sw(k,m[2])}<p>${m[3]}</p>${SUB[k]?`<div class="xtra" data-dep="${k}"><div class="chips">${subs(k,chip)}</div>${k==='mw'?SL:''}</div>`:''}</div>`).join('')}
+</div><div class="pB-ft">${ACTS('mb pri')}</div></div>`;
+
+const pC=`<div class="panel pC" data-p="C" hidden><div class="pC-hd"><b>AllInOne Shaman</b><small>/sham</small></div><div class="nav" role="tablist">
+${Object.entries(MOD).map(([k,m],i)=>`<button class="tab" role="tab" data-tab="${k}" data-mod="${k}" aria-selected="${!i}">${IC(m[0],m[1])}${m[4]}<i class="dot"></i></button>`).join('')}
+<div class="acts">${ACTS('')}</div></div><div>
+${Object.entries(MOD).map(([k,m],i)=>`<div class="pane" data-pane="${k}" ${i?'hidden':''}><div class="pane-hd">${IC(m[0],m[1])}<h4>${m[2]}</h4>${sw(k,m[2])}</div><p>${m[3]}</p>${SUB[k]?`<div data-dep="${k}">${subs(k,cb)}${k==='mw'?SL:''}</div>`:''}</div>`).join('')}
+</div></div>`;
+$('#panels').innerHTML=pA+pB+pC;
+
+$('.pC .nav').addEventListener('click',e=>{const t=e.target.closest('.tab');if(!t)return;
+  $$('.pC .tab').forEach(x=>x.setAttribute('aria-selected',x===t));
+  $$('.pC .pane').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);});
+
+const prev=$('#sc-opt');
+function sync(){
+  $$('[data-k]').forEach(i=>{const k=i.dataset.k;if(i.type==='checkbox')i.checked=!!O[k];else i.value=O[k];});
+  $$('[data-o]').forEach(o=>o.textContent=O[o.dataset.o]+'%');
+  $$('[data-dep]').forEach(d=>d.classList.toggle('off',!O[d.dataset.dep]));
+  $$('#panels [data-mod]').forEach(t=>t.classList.toggle('on',!!O[t.dataset.mod]));
+  R(prev);
+}
+$('#panels').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;
+  O[k]=e.target.type==='checkbox'?e.target.checked:+e.target.value;sync();});
+
+let timers=[];
+function unlockLabel(){const u=prev.classList.contains('unlocked');$$('[data-act=unlock]').forEach(b=>b.textContent=u?'Заключи':'Отключи / Премести');}
+$('#panels').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='test'){timers.forEach(clearTimeout);prev.step=0;R(prev);$('.toast',prev).hidden=false;
+    timers=[1,2,3,4].map(n=>setTimeout(()=>{prev.step=n;R(prev)},n*800));
+    timers.push(setTimeout(()=>{prev.step=undefined;$('.toast',prev).hidden=true;R(prev)},5200));}
+  if(a==='unlock'){prev.classList.toggle('unlocked');unlockLabel();}
+  if(a==='reset'){O={...DEF};$$('.mv',prev).forEach(m=>{m.style.left='';m.style.top=''});prev.classList.remove('unlocked');unlockLabel();sync();}
+});
+
+/* drag movers when unlocked */
+prev.addEventListener('pointerdown',e=>{
+  if(!prev.classList.contains('unlocked'))return;const m=e.target.closest('.mv');if(!m)return;
+  e.preventDefault();const r=prev.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,l=m.offsetLeft,t=m.offsetTop;
+  m.setPointerCapture(e.pointerId);
+  const mv=ev=>{m.style.left=(l+ev.clientX-sx)/r.width*100+'%';m.style.top=(t+ev.clientY-sy)/r.height*100+'%';};
+  const up=()=>{m.removeEventListener('pointermove',mv);m.removeEventListener('pointerup',up);};
+  m.addEventListener('pointermove',mv);m.addEventListener('pointerup',up);
+});
+
+for(const id in S)R($('#'+id));
+sync();
+</script>
+</body>
+</html>

@@ -9,13 +9,15 @@ local function Stub(kind, parent, owner)
   return setmetatable(o, { __index = function(t, k)
     if k == "SetScript" then return function(self, n, f) scripts[self] = scripts[self] or {}; scripts[self][n] = f end end
     if k == "AddAuraSlot" then return function(self, key, filt, opts)
-      assert(opts.candidateFilters.includeSpellIDs[408505], "slot must track Maelstrom Weapon")
+      if key:find("^fsmw") then assert(opts.candidateFilters.includeSpellIDs[408505], "slot must track Maelstrom Weapon") end
+      self.slotKey, self.filter = key, filt
       local f = Stub("SlotFrame")
       f.SetApplicationBar = function(_, bar, o2)
         assert(o2.minApplications < o2.maxApplications, "min == max never lights in game")
         self.appBar = o2
       end
       opts.initializeFrame(f); return {} end end
+    if k == "SetUnit" then return function(self, u) self.unit = u end end
     if k == "SetValue" then return function(self, v) self.value = v end end
     if k == "CreateAnimationGroup" then return function(self) return Stub("AnimGroup", nil, self) end end
     if k == "Stop" then return function(self) if self.owner then table.insert(self.owner.calls, "anim:Stop") end end end
@@ -82,5 +84,16 @@ check(preview[1].value == 0, "preview should be empty after lock")
 for f in pairs(engine) do
   for _, call in ipairs(f.calls) do check(false, f.kind .. " engine frame touched: " .. call) end
 end
+-- /sham probe: cleanse / purge test squares on the right units
+local before = #containers
+slash("probe")
+check(#containers - before == 10, "expected 10 probe squares, got " .. (#containers - before))
+local units = {}
+for i = before + 1, #containers do units[#units + 1] = rawget(containers[i], "unit") or "?" end
+check(table.concat(units, ",") == "player,player,player,player,player,party1,party1,target,target,target",
+  "probe units: " .. table.concat(units, ","))
+UnitCanAttack = function() return true end
+scripts[ev].OnEvent(ev, "PLAYER_TARGET_CHANGED")
+
 io.write(fails == 0 and "PASS\n" or ("FAILED " .. fails .. "\n"))
 os.exit(fails == 0 and 0 or 1)
