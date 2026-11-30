@@ -159,7 +159,7 @@ end
 
 ---------------------------------------------------------------- party
 local PARTY_ICON = 28
-local CELL, CELL_GAP = 36, 30
+local CELL, CELL_GAP = 36, 40
 local P = ns.RegisterModule({ name = "cleanseParty", key = "cleanseParty" })
 local PARTY_TYPES = { Poison = true, Disease = true }
 
@@ -176,12 +176,16 @@ for i = 1, 4 do
     cells[i] = c
 end
 
--- Where the debuff icon goes: right of the party frame, or inside the cell.
+-- Where the debuff icons go: two spots per member (poison first, disease
+-- second), right of the party frame, or centred in the fallback cell.
 -- Plain frames, not ancestors of anything engine-driven: free to move.
+local ICON_GAP = 6
 local iconSpots = {}
 for i = 1, 4 do
-    iconSpots[i] = CreateFrame("Frame", nil, UIParent)
-    iconSpots[i]:SetSize(PARTY_ICON, PARTY_ICON)
+    local a, b = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
+    a:SetSize(PARTY_ICON, PARTY_ICON); b:SetSize(PARTY_ICON, PARTY_ICON)
+    b:SetPoint("LEFT", a, "RIGHT", ICON_GAP, 0)
+    iconSpots[i] = { a, b }
 end
 
 -- Frames that may show partyN, most specific first. Classic-style names as
@@ -230,9 +234,18 @@ local function FindPartyFrame(i)
     if hidden then return hidden[1], hidden[2] end
 end
 
+-- One slot per dispel type and member, so a poison and a disease at once both
+-- show: the poison glow is the outer ring, the disease glow an inner ring,
+-- and the two icons sit side by side. With the rpd / raid filters there is a
+-- single slot per member, colored by the engine.
+local PARTY_KINDS = {
+    { kind = "Poison", suffix = "p", spot = 1, pad = 0 },
+    { kind = "Disease", suffix = "d", spot = 2, pad = 5 },
+}
+
 local partyBoxes, partyPreviews, partyLabels, used = {}, {}, {}, {}
 P.previews = partyPreviews
-local attachedTarget, attachedBox = {}, {} -- what each slot is anchored to now
+local attachedTarget, attachedBox = {}, {} -- what each member is anchored to now
 local partyBuilt, partyCount = false, 0
 
 local function Target(i)
@@ -242,12 +255,12 @@ local function Target(i)
 end
 
 local function PlaceIconSpot(i, target, onFrame)
-    local s = iconSpots[i]
+    local s = iconSpots[i][1]
     s:ClearAllPoints()
     if onFrame then
         s:SetPoint("LEFT", target, "RIGHT", 8, 0)
     else
-        s:SetPoint("CENTER", target, "CENTER", 0, 0)
+        s:SetPoint("RIGHT", target, "CENTER", -ICON_GAP / 2, 0)
     end
 end
 
@@ -259,13 +272,13 @@ local function Reanchor()
         local target, name = Target(i)
         local onFrame = target ~= cells[i]
         anyFallback = anyFallback or not onFrame
-        -- re-anchor only when the target frame changed (keyed by box: the
-        -- engine box may be built after the preview was first attached)
-        local box = partyBoxes[i] or false
-        if attachedTarget[i] ~= target or attachedBox[i] ~= box then
-            attachedTarget[i], attachedBox[i] = target, box
+        -- re-anchor only when the target frame changed (keyed by the boxes:
+        -- the engine boxes may be built after the preview was first attached)
+        local boxes = partyBoxes[i] or false
+        if attachedTarget[i] ~= target or attachedBox[i] ~= boxes then
+            attachedTarget[i], attachedBox[i] = target, boxes
             PlaceIconSpot(i, target, onFrame)
-            if box then
+            for _, box in ipairs(boxes or {}) do
                 box:ClearAllPoints()
                 box:SetAllPoints(target)
             end
@@ -274,7 +287,7 @@ local function Reanchor()
         end
         local ok, n = pcall(UnitName, "party" .. i)
         local label = (ok and type(n) == "string" and not ns.IsSecret(n)) and n or ("party" .. i)
-        if partyLabels[i] then partyLabels[i]:SetText(onFrame and "" or label) end
+        for _, fs in ipairs(partyLabels[i] or {}) do fs:SetText(onFrame and "" or label) end
         partyPreviews[i].label:SetText(onFrame and "" or label)
         if used[i] ~= name then
             used[i] = name
@@ -286,34 +299,49 @@ end
 P.Reanchor = Reanchor
 
 -- Size (out of combat): the slot boxes and previews are scaled, so the glow
--- edge and the debuff icon grow; the icon spot keeps the icon beside the frame.
+-- edge and the debuff icons grow; the icon spots keep them beside the frame.
 local function ApplyPartyScale()
     if InCombatLockdown() then return end
     local s = tonumber(ns.db.cleansePartyScale) or 1
     for i = 1, 4 do
-        ns.SetScaleOOC(partyBoxes[i], s)
+        for _, box in ipairs(partyBoxes[i] or {}) do ns.SetScaleOOC(box, s) end
         ns.SetScaleOOC(partyPreviews[i], s)
-        iconSpots[i]:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+        local a, b = iconSpots[i][1], iconSpots[i][2]
+        a:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+        b:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", a, "RIGHT", ICON_GAP * s, 0)
     end
 end
 
-local function BuildPartySlot(i)
+-- One engine slot for member i. k = a PARTY_KINDS entry, or nil for the
+-- single engine-colored slot of the rpd / raid filters.
+local function BuildPartySlot(i, k)
     local box = CreateFrame("Frame", nil, UIParent)
     box:SetFrameStrata("MEDIUM")
-    partyBoxes[i] = box
-    local filter, candidates = ns.CleanseFilter(PARTY_TYPES)
+    partyBoxes[i] = partyBoxes[i] or {}
+    table.insert(partyBoxes[i], box)
+    local filter, candidates = ns.CleanseFilter(k and { [k.kind] = true } or PARTY_TYPES)
     ns.BuildAuraSlot({
-        box = box, unit = "party" .. i, key = "fscleanse" .. i, filter = filter, candidateFilters = candidates,
+        box = box, unit = "party" .. i, key = "fscleanse" .. i .. (k and k.suffix or ""),
+        filter = filter, candidateFilters = candidates,
         init = function(frame)
-            local what = "cleanse party" .. i
-            local glow = ns.CreateGlow(frame, frame, "OVERLAY")
-            ns.EngineDispelColor(frame, glow, ns.COLOR.Poison, what)
+            local what = "cleanse party" .. i .. (k and (" " .. k.kind) or "")
+            local glow = ns.CreateGlow(frame, frame, "OVERLAY", ns.GLOW_PAD - (k and k.pad or 0))
             local icon = ns.CreateIcon(frame, PARTY_ICON, "OVERLAY")
-            icon:SetPoint("CENTER", iconSpots[i], "CENTER", 0, 0)
-            ns.EngineIcon(frame, icon, ns.ICON.poison, what)
+            icon:SetPoint("CENTER", iconSpots[i][k and k.spot or 1], "CENTER", 0, 0)
+            if k then
+                local c = ns.COLOR[k.kind]
+                glow:SetVertexColor(c[1], c[2], c[3], 1)
+                ns.EngineIcon(frame, icon, k.kind == "Poison" and ns.ICON.poison or ns.ICON.disease, what)
+            else
+                ns.EngineDispelColor(frame, glow, ns.COLOR.Poison, what)
+                ns.EngineIcon(frame, icon, ns.ICON.poison, what)
+            end
             local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            label:SetPoint("TOP", iconSpots[i], "BOTTOM", 0, -4)
-            partyLabels[i] = label
+            label:SetPoint("TOP", cells[i], "BOTTOM", 0, -2)
+            partyLabels[i] = partyLabels[i] or {}
+            table.insert(partyLabels[i], label)
         end,
     })
 end
@@ -321,34 +349,45 @@ end
 function P.Build()
     if partyBuilt or InCombatLockdown() then return end
     partyBuilt = true
+    local typed = ns.db.cleanseFilter ~= "rpd" and ns.db.cleanseFilter ~= "raid"
     for i = 1, 4 do
-        local ok, err = pcall(BuildPartySlot, i)
+        local ok, err = true, nil
+        if typed then
+            for _, k in ipairs(PARTY_KINDS) do
+                local ok2, err2 = pcall(BuildPartySlot, i, k)
+                if not ok2 then ok, err = false, err2 end
+            end
+        else
+            ok, err = pcall(BuildPartySlot, i, nil)
+        end
         if ok then partyCount = partyCount + 1 else ns.Log("cleanse party" .. i .. " failed: " .. tostring(err)) end
     end
     ApplyPartyScale()
     Reanchor()
     -- one pulse per slot box, started once and never stopped
     for i = 1, 4 do
-        if partyBoxes[i] then ns.MakePulse(partyBoxes[i], CALM_LO, CALM_DUR):Play() end
+        for _, box in ipairs(partyBoxes[i] or {}) do ns.MakePulse(box, CALM_LO, CALM_DUR):Play() end
     end
-    ns.Log(("cleanse party: %d of 4 built, filter %s"):format(partyCount, (ns.CleanseFilter(PARTY_TYPES))))
+    ns.Log(("cleanse party: %d of 4 built, filter %s%s"):format(partyCount,
+        (ns.CleanseFilter(PARTY_TYPES)), typed and " (poison + disease slots)" or ""))
 end
 
--- preview copies: one per party slot, on the same frames / cells
+-- preview copies: one per member, on the same frames / cells, showing a
+-- poison and a disease at once (outer green ring, inner brown ring, 2 icons)
 for i = 1, 4 do
     local p = CreateFrame("Frame", nil, UIParent)
     p:SetFrameStrata("MEDIUM")
     p:Hide()
-    local glow = ns.CreateGlow(p, p, "OVERLAY")
-    local icon = ns.CreateIcon(p, PARTY_ICON, "OVERLAY")
-    icon:SetPoint("CENTER", iconSpots[i], "CENTER", 0, 0)
+    for _, k in ipairs(PARTY_KINDS) do
+        local glow = ns.CreateGlow(p, p, "OVERLAY", ns.GLOW_PAD - k.pad)
+        local c = ns.COLOR[k.kind]
+        glow:SetVertexColor(c[1], c[2], c[3], 1)
+        local icon = ns.CreateIcon(p, PARTY_ICON, "OVERLAY")
+        icon:SetPoint("CENTER", iconSpots[i][k.spot], "CENTER", 0, 0)
+        icon:SetTexture(k.kind == "Poison" and ns.ICON.poison or ns.ICON.disease)
+    end
     local label = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("TOP", iconSpots[i], "BOTTOM", 0, -4)
-    -- sample: alternate poison / disease
-    local kind = (i % 2 == 1) and "Poison" or "Disease"
-    local c = ns.COLOR[kind]
-    glow:SetVertexColor(c[1], c[2], c[3], 1)
-    icon:SetTexture(kind == "Poison" and ns.ICON.poison or ns.ICON.disease)
+    label:SetPoint("TOP", cells[i], "BOTTOM", 0, -2)
     p.label = label
     p.pulse = ns.MakePulse(p, CALM_LO, CALM_DUR)
     partyPreviews[i] = p

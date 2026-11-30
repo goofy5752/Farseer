@@ -228,14 +228,15 @@ ns.GLOW_PAD = 12
 
 -- Soft glow + crisp line around region (media/frameglow, nine-sliced when the
 -- client supports it, stretched otherwise).
-function ns.CreateGlow(owner, region, layer)
+-- pad: how far the glow reaches outside region (default ns.GLOW_PAD)
+function ns.CreateGlow(owner, region, layer, pad)
     local t = owner:CreateTexture(nil, layer or "BORDER")
     t:SetTexture(ns.MEDIA .. "frameglow")
     pcall(t.SetTextureSliceMargins, t, 16, 16, 16, 16)
     if Enum and Enum.UITextureSliceMode then
         pcall(t.SetTextureSliceMode, t, Enum.UITextureSliceMode.Stretched)
     end
-    local pad = ns.GLOW_PAD
+    pad = pad or ns.GLOW_PAD
     t:SetPoint("TOPLEFT", region, "TOPLEFT", -pad, pad)
     t:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", pad, -pad)
     return t

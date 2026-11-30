@@ -26,6 +26,7 @@ function H.load(opts)
   local Stub
   local function SlotFrame(container)
     local f = Stub("SlotFrame")
+    f.container = container
     f.SetApplicationBar = function(_, bar, o)
       assert(o.minApplications < o.maxApplications, "min == max never lights in game")
       container.appBar = o

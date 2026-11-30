@@ -19,7 +19,7 @@ check(FarseerDB.purge == true and FarseerDB.cleanseFilter == "types" and Farseer
   "new defaults were not filled in for an existing user")
 
 ---------------------------------------------------------------- what was built
-check(#env.containers == 13, "expected 13 engine containers (6 + 2 + 4 + 1), got " .. #env.containers)
+check(#env.containers == 17, "expected 17 engine containers (6 + 2 + 4x2 + 1), got " .. #env.containers)
 for i = 1, 6 do
   local c = env.slot("fsmw" .. i)
   check(c and rawget(c, "unit") == "player" and rawget(c, "filter") == "HELPFUL" and rawget(c, "appBar"),
@@ -45,13 +45,27 @@ check(mp and rawget(mp, "icon") and md and rawget(md, "icon"), "self cleanse slo
 local bp, bd = mp and env.box(mp), md and env.box(md)
 local xp, xd = bp and rawget(bp, "points") and bp.points[1][4], bd and rawget(bd, "points") and bd.points[1][4]
 check(xp and xd and xp < 0 and xd > 0 and xp == -xd, "poison left and disease right of the centre, got " .. tostring(xp) .. " / " .. tostring(xd))
+-- one slot per type and member, so a poison and a disease at once both show
 for i = 1, 4 do
-  local c = env.slot("fscleanse" .. i)
-  check(c and rawget(c, "unit") == "party" .. i and rawget(c, "filter") == "HARMFUL" and TypesAre(c, PD)
-    and rawget(c, "icon") and rawget(c, "dispelTextures") == 1, "party" .. i .. " cleanse slot missing or wrong")
-  check(c and rawget(env.box(c), "allPoints") == env.partyFrames["party" .. i],
-    "party" .. i .. " cleanse not drawn on PartyFrame.MemberFrame" .. i)
+  for suffix, kind in pairs({ p = "Poison", d = "Disease" }) do
+    local c = env.slot("fscleanse" .. i .. suffix)
+    check(c and rawget(c, "unit") == "party" .. i and rawget(c, "filter") == "HARMFUL" and TypesAre(c, { [kind] = true })
+      and rawget(c, "icon"), "party" .. i .. " " .. kind .. " cleanse slot missing or wrong")
+    check(c and rawget(env.box(c), "allPoints") == env.partyFrames["party" .. i],
+      "party" .. i .. " " .. kind .. " cleanse not drawn on PartyFrame.MemberFrame" .. i)
+  end
 end
+-- both rings visible at once: the disease glow sits inside the poison glow
+local function GlowPad(slotKey)
+  local c = env.slot(slotKey)
+  for _, r in ipairs(env.regions) do
+    local p = rawget(r, "points")
+    if r.parent and r.parent.kind == "SlotFrame" and rawget(r.parent, "container") == c and p and p[1][1] == "TOPLEFT"
+      and p[1][2] == r.parent then return -p[1][4] end
+  end
+end
+local padP, padD = GlowPad("fscleanse1p"), GlowPad("fscleanse1d")
+check(padP and padD and padD < padP, "party disease glow should be an inner ring (pads " .. tostring(padP) .. " / " .. tostring(padD) .. ")")
 local purge = env.slot("fspurge")
 check(purge and rawget(purge, "unit") == "target" and rawget(purge, "filter") == "HELPFUL"
   and TypesAre(purge, { Magic = true }) and rawget(purge, "icon"), "purge slot: target, HELPFUL, Magic only, icon")
