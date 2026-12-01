@@ -179,14 +179,24 @@ end
 -- Where the debuff icons go: two spots per member (poison first, disease
 -- second), right of the party frame, or centred in the fallback cell.
 -- Plain frames, not ancestors of anything engine-driven: free to move.
+-- The engine icons and the preview icons have their own spots, so the engine
+-- ones can be parked off screen while the previews stay.
 local ICON_GAP = 6
-local iconSpots = {}
-for i = 1, 4 do
+local iconSpots, previewSpots = {}, {}
+local function NewSpots()
     local a, b = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
     a:SetSize(PARTY_ICON, PARTY_ICON); b:SetSize(PARTY_ICON, PARTY_ICON)
     b:SetPoint("LEFT", a, "RIGHT", ICON_GAP, 0)
-    iconSpots[i] = { a, b }
+    return { a, b }
 end
+for i = 1, 4 do iconSpots[i], previewSpots[i] = NewSpots(), NewSpots() end
+
+-- Off screen: where an empty party slot's engine boxes and icons wait. The
+-- engine keeps showing the last debuff of a member who left (no aura update
+-- comes for a unit that no longer exists), so out of combat their frames go here.
+local park = CreateFrame("Frame", nil, UIParent)
+park:SetSize(120, 40)
+park:SetPoint("TOPRIGHT", UIParent, "TOPLEFT", -4000, 4000)
 
 -- Frames that may show partyN, most specific first. Classic-style names as
 -- a fallback for older UIs; all lookups defensive.
@@ -244,8 +254,10 @@ local PARTY_KINDS = {
 }
 
 local partyBoxes, partyPreviews, partyLabels, used = {}, {}, {}, {}
+local partySlots = {} -- [i] = { { container =, key = }, ... }
 P.previews = partyPreviews
-local attachedTarget, attachedBox = {}, {} -- what each member is anchored to now
+local attachedTarget, attachedBox, attachedPreview = {}, {}, {} -- what each member is anchored to now
+local present = {} -- [i] = is someone in party slot i (as last applied)
 local partyBuilt, partyCount = false, 0
 
 local function Target(i)
@@ -254,8 +266,15 @@ local function Target(i)
     return cells[i], "fallback row"
 end
 
-local function PlaceIconSpot(i, target, onFrame)
-    local s = iconSpots[i][1]
+-- Is anyone in party slot i? Unreadable counts as yes (slots stay on).
+local function Present(i)
+    local ok, exists = pcall(UnitExists, "party" .. i)
+    if not ok or ns.IsSecret(exists) then return true end
+    return exists and true or false
+end
+
+local function PlaceIconSpot(spots, target, onFrame)
+    local s = spots[1]
     s:ClearAllPoints()
     if onFrame then
         s:SetPoint("LEFT", target, "RIGHT", 8, 0)
@@ -264,7 +283,35 @@ local function PlaceIconSpot(i, target, onFrame)
     end
 end
 
+-- Any time, in combat too: switch member i's slots off while nobody is in
+-- that party slot (so a debuff of someone who left cannot linger) and back on
+-- when someone joins. Out of combat the unit is also set again, so the engine
+-- rescans whoever is partyN now.
+local function SyncSlots()
+    local combat = InCombatLockdown()
+    for i = 1, 4 do
+        local unit, now = "party" .. i, Present(i)
+        for _, s in ipairs(partySlots[i] or {}) do
+            local c = s.container
+            if not combat then
+                local ok, err = pcall(c.SetUnit, c, unit)
+                if not ok then ns.Log(unit .. " cleanse: SetUnit failed: " .. tostring(err)) end
+            end
+            if present[i] ~= now then
+                local ok, err = pcall(c.SetAuraSlotEnabled, c, s.key, now)
+                if not ok then ns.Log(unit .. " cleanse: SetAuraSlotEnabled failed: " .. tostring(err)) end
+            end
+        end
+        if present[i] ~= now and partySlots[i] then
+            ns.Log(unit .. " cleanse: " .. (now and "member here, slots on" or "nobody, slots off"))
+        end
+        present[i] = now
+    end
+end
+
 -- Out of combat only: (re)attach every party slot and preview to its frame.
+-- An empty party slot's engine boxes and icons are parked off screen; the
+-- previews always stay on the frame.
 local function Reanchor()
     if InCombatLockdown() then return end
     local anyFallback = false
@@ -272,22 +319,28 @@ local function Reanchor()
         local target, name = Target(i)
         local onFrame = target ~= cells[i]
         anyFallback = anyFallback or not onFrame
+        local here = Present(i)
+        local boxTarget = here and target or park
         -- re-anchor only when the target frame changed (keyed by the boxes:
         -- the engine boxes may be built after the preview was first attached)
         local boxes = partyBoxes[i] or false
-        if attachedTarget[i] ~= target or attachedBox[i] ~= boxes then
-            attachedTarget[i], attachedBox[i] = target, boxes
-            PlaceIconSpot(i, target, onFrame)
+        if attachedTarget[i] ~= boxTarget or attachedBox[i] ~= boxes then
+            attachedTarget[i], attachedBox[i] = boxTarget, boxes
+            PlaceIconSpot(iconSpots[i], boxTarget, here and onFrame)
             for _, box in ipairs(boxes or {}) do
                 box:ClearAllPoints()
-                box:SetAllPoints(target)
+                box:SetAllPoints(boxTarget)
             end
+        end
+        if attachedPreview[i] ~= target then
+            attachedPreview[i] = target
+            PlaceIconSpot(previewSpots[i], target, onFrame)
             partyPreviews[i]:ClearAllPoints()
             partyPreviews[i]:SetAllPoints(target)
         end
         local ok, n = pcall(UnitName, "party" .. i)
         local label = (ok and type(n) == "string" and not ns.IsSecret(n)) and n or ("party" .. i)
-        for _, fs in ipairs(partyLabels[i] or {}) do fs:SetText(onFrame and "" or label) end
+        for _, fs in ipairs(partyLabels[i] or {}) do fs:SetText((onFrame or not here) and "" or label) end
         partyPreviews[i].label:SetText(onFrame and "" or label)
         if used[i] ~= name then
             used[i] = name
@@ -306,11 +359,13 @@ local function ApplyPartyScale()
     for i = 1, 4 do
         for _, box in ipairs(partyBoxes[i] or {}) do ns.SetScaleOOC(box, s) end
         ns.SetScaleOOC(partyPreviews[i], s)
-        local a, b = iconSpots[i][1], iconSpots[i][2]
-        a:SetSize(PARTY_ICON * s, PARTY_ICON * s)
-        b:SetSize(PARTY_ICON * s, PARTY_ICON * s)
-        b:ClearAllPoints()
-        b:SetPoint("LEFT", a, "RIGHT", ICON_GAP * s, 0)
+        for _, spots in ipairs({ iconSpots[i], previewSpots[i] }) do
+            local a, b = spots[1], spots[2]
+            a:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+            b:SetSize(PARTY_ICON * s, PARTY_ICON * s)
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", a, "RIGHT", ICON_GAP * s, 0)
+        end
     end
 end
 
@@ -322,8 +377,9 @@ local function BuildPartySlot(i, k)
     partyBoxes[i] = partyBoxes[i] or {}
     table.insert(partyBoxes[i], box)
     local filter, candidates = ns.CleanseFilter(k and { [k.kind] = true } or PARTY_TYPES)
-    ns.BuildAuraSlot({
-        box = box, unit = "party" .. i, key = "fscleanse" .. i .. (k and k.suffix or ""),
+    local key = "fscleanse" .. i .. (k and k.suffix or "")
+    local container = ns.BuildAuraSlot({
+        box = box, unit = "party" .. i, key = key,
         filter = filter, candidateFilters = candidates,
         init = function(frame)
             local what = "cleanse party" .. i .. (k and (" " .. k.kind) or "")
@@ -344,6 +400,8 @@ local function BuildPartySlot(i, k)
             table.insert(partyLabels[i], label)
         end,
     })
+    partySlots[i] = partySlots[i] or {}
+    table.insert(partySlots[i], { container = container, key = key })
 end
 
 function P.Build()
@@ -363,6 +421,7 @@ function P.Build()
         if ok then partyCount = partyCount + 1 else ns.Log("cleanse party" .. i .. " failed: " .. tostring(err)) end
     end
     ApplyPartyScale()
+    SyncSlots()
     Reanchor()
     -- one pulse per slot box, started once and never stopped
     for i = 1, 4 do
@@ -383,7 +442,7 @@ for i = 1, 4 do
         local c = ns.COLOR[k.kind]
         glow:SetVertexColor(c[1], c[2], c[3], 1)
         local icon = ns.CreateIcon(p, PARTY_ICON, "OVERLAY")
-        icon:SetPoint("CENTER", iconSpots[i][k.spot], "CENTER", 0, 0)
+        icon:SetPoint("CENTER", previewSpots[i][k.spot], "CENTER", 0, 0)
         icon:SetTexture(k.kind == "Poison" and ns.ICON.poison or ns.ICON.disease)
     end
     local label = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -414,11 +473,17 @@ function P.Status()
 end
 
 local function RosterChanged()
+    if partyBuilt then SyncSlots() end -- slots on / off works in combat too
     if InCombatLockdown() then return end -- re-anchored on PLAYER_REGEN_ENABLED
+    ns.Defer(Reanchor)
+end
+
+local function CombatEnded()
+    if InCombatLockdown() then return end
     ns.Defer(Reanchor)
 end
 
 P.events = {
     GROUP_ROSTER_UPDATE = RosterChanged,
-    PLAYER_REGEN_ENABLED = RosterChanged,
+    PLAYER_REGEN_ENABLED = CombatEnded,
 }

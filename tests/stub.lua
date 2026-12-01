@@ -60,7 +60,7 @@ function H.load(opts)
         assert(key == self.slotKey, "unknown slot key " .. tostring(key))
         assert(type(on) == "boolean", "enabled must be a boolean")
         self.enabled = on end end
-      if k == "SetUnit" then return function(self, u) self.unit = u end end
+      if k == "SetUnit" then return function(self, u) self.unit = u; self.unitSets = (rawget(self, "unitSets") or 0) + 1 end end
       if k == "SetValue" then return function(self, v) self.value = v end end
       if k == "SetScale" then return function(self, v) self.scale = v; if env.lockdown then self.scaledInCombat = true end end end
       if k == "SetSize" then return function(self, w, h) self.w, self.h = w, h end end
@@ -108,6 +108,12 @@ function H.load(opts)
   UnitAffectingCombat = InCombatLockdown
   UnitClass = function() return "Shaman", opts.class or "SHAMAN" end
   UnitName = function(u) return "Name-" .. u end
+  -- env.absent[unit] = true: that party member left; env.absent = "error": unreadable
+  env.absent = opts.absent or {}
+  UnitExists = function(u)
+    if env.absent == "error" then error("secret") end
+    return not env.absent[u]
+  end
   UnitCanAttack = function()
     if env.foe == "error" then error("secret") end
     return env.foe
